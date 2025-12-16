@@ -1139,7 +1139,6 @@ function drawDecoration() {
     fill(0); noStroke(); textAlign(CENTER, CENTER);
     if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
     textSize(28);
-    // 자간 5% -> p5에서는 textWidth로 계산해서 띄우거나 별도 처리가 없으면 기본값 사용 (여기선 기본 text 사용)
     text("이대로 확정하시겠습니까?", cx, cy - 30 * scaleY);
 
     // 버튼
@@ -1405,6 +1404,32 @@ function drawCardBtn(x, y, w, h, data, onClick) {
 
 function drawBtn(x, y, w, h, label, onClick) {
   drawLongBtn(x, y, w, h, label, onClick);
+}
+
+// [추가] 확정 팝업 전용 버튼 그리기 함수
+function drawPopupBtn(x, y, w, h, label, onClick) {
+  let mx = (mouseX - (width - BASE_W * S) / 2) / S;
+  let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
+  let isHover = (mx > x - w/2 && mx < x + w/2 && my > y - h/2 && my < y + h/2);
+  
+  fill('#FFF8F6'); 
+  stroke(0); strokeWeight(1);
+  
+  // 호버 시 커서 변경 및 클릭 처리
+  if (isHover) {
+    cursor(HAND);
+    if (mouseIsPressed && !window.isClicking) {
+      window.isClicking = true; 
+      onClick(); 
+      setTimeout(() => window.isClicking = false, 300);
+    }
+  }
+  rect(x, y, w, h, 6); 
+  
+  fill(0); noStroke(); textAlign(CENTER, CENTER);
+  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
+  textSize(24);
+  text(label, x, y);
 }
 
 function mousePressed() {
