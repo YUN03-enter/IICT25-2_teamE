@@ -1482,44 +1482,48 @@ function mouseMoved() {
 }
   
 function resetService() {
+  // 1. 질문 영역(DOM) 초기화
   const questionArea = select('#questionArea');
   if (questionArea) {            
     questionArea.html("");
     questionArea.style('display', 'none');
     document.body.style.overflowY = "hidden";
   }
-  // changeState(0);
-  // myStickers = [];
-  // confettis = []; 
-  userData = {
-  keywords2025: [],     // 0-2에서 선택한 회고 키워드 배열
-  appTheme: "green",    // 1단계에서 결정된 앱 테마 (green, blue, red, yellow, purple)
-  goalCategory: "",     // 목표 카테고리 코드 (예: 'career')
-  goalLabel: "",        // 목표 한글 명칭 (예: '커리어')
-  goalSlogan: "",       // 목표 슬로건 
-  goalDetail: "",       // 2단계 세부 목표 텍스트
-  isDirectInput: false, // 2단계 직접 입력 모드 여부 (현재 비활성화됨)
-  //llmResult: null,      // LLM API가 반환한 문장 리스트
-  selectedSentence: {"content" : "백사헌은 개쓰레기 같은 \n 하루를 보낸 참이었다.", "author" : "백덕수", "book" : "괴담에 떨어져도 출근을 해야 하는구나"}, // 4단계에서 최종 선택한 문장
-  //userName: "",         // 5단계 입력 이름
-  //moods: [],            // 5단계 선택 무드 태그
-  cardBgColor: "#FFFFFF", // 결과 카드 배경색
-  //font: "Pretendard",   // 폰트 설정
-  //userPhoto: null,      // (확장용) 사용자 사진
-};
-  // selectedSentence = "";
-  result = null; 
-  // userSelections = { category: "", goal: "" }; 
-  // lastInputTime = millis();
-  resetCustomInputs()
 
+  // [추가] QR 팝업창 자동 닫기 및 내용 비우기
+  const qrContainer = document.getElementById("qrcode");
+  if (qrContainer) {
+    qrContainer.style.display = 'none';
+    qrContainer.innerHTML = ""; 
+  }
+
+  // 2. 사용자 데이터 초기화 < 혹시 문제 생기면 고쳐야 함!
+  userData = {
+    keywords2025: [],     
+    appTheme: "green",    
+    goalCategory: "",     
+    goalLabel: "",        
+    goalSlogan: "",       
+    goalDetail: "",       
+    isDirectInput: false, 
+    selectedSentence: {"content" : "백사헌은 개쓰레기 같은 \n 하루를 보낸 참이었다.", "author" : "백덕수", "book" : "괴담에 떨어져도 출근을 해야 하는구나"}, 
+    cardBgColor: "#FFFFFF", 
+  };
+  
+  result = null; 
+  resetCustomInputs(); // custom.js의 입력창 초기화 호출
+
+  // 3. 카메라 및 기타 상태 초기화
   cameraOn = true;
   cameraImg = null;
   howmanyCap = 0;
-  cameraButton.html(`📷 눌러서 사진 촬영`)
-  cameraButton.style("background-image", "none");
-  cameraButton.style("background-color", "#ffffff");
-  cameraButton.style("font-size", "22px");
+  
+  if (cameraButton) {
+    cameraButton.html(`📷 눌러서 사진 촬영`);
+    cameraButton.style("background-image", "none");
+    cameraButton.style("background-color", "#ffffff");
+    cameraButton.style("font-size", "22px");
+  }
 
   modelMessage = null;
   outLoop = true;
