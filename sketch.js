@@ -55,10 +55,14 @@ let currentState = SCENE.INTRO; // 현재 씬 상태
 let S = 1;                      // 화면 스케일 비율 (Window Width / 1512)
 let sceneStartFrame = 0;        // 장면 전환 시점의 프레임 (타이머 계산용)
 
-// [추가] 타임아웃용 변수 (30초=1800프레임, 35초=2100프레임)
+// [추가] 타임아웃용 변수
 let lastInteractionFrame = 0; 
-const TIMEOUT_FRAMES = 1800; 
-const RESET_FRAMES = 2100;
+const TIMEOUT_FRAMES = 1800; // 30초=1800프레임
+const WARNING_DURATION = 600; // [수정] 경고 시간 10초 (60 * 10)
+const RESET_FRAMES = TIMEOUT_FRAMES + WARNING_DURATION; // 총 40초 후 리셋
+
+// 타임아웃 팝업용 DOM 변수
+let timeoutPopupDiv = null;
 
 // [사용자 데이터 바구니]
 // 사용자가 선택한 모든 값은 이곳에 저장되어 최종 결과물 생성에 쓰입니다.
@@ -1471,6 +1475,11 @@ function mouseClicked() {
 
 
   }
+
+// [추가] 마우스 움직일 때도 타이머 리셋
+function mouseMoved() {
+  lastInteractionFrame = frameCount;
+}
   
 function resetService() {
   const questionArea = select('#questionArea');
@@ -1561,17 +1570,18 @@ function goBack() {
   };
 }
 
-// [추가] 타임아웃 체크 및 경고창 표시
+// [추가][수정] 타임아웃 체크 및 경고창 표시
 function checkInactivity() {
   let elapsed = frameCount - lastInteractionFrame;
 
-  // 1. 35초(2100프레임) 초과 시 -> 리셋
+  // 1. 40초 초과 시 -> 리셋
   if (elapsed > RESET_FRAMES) {
-    // 초기화 < 문제 발생?
     resetService();
-    
     changeScene(SCENE.INTRO);
     lastInteractionFrame = frameCount; // 타이머 재설정
+
+    // 팝업 숨기기
+    if (timeoutPopupDiv) timeoutPopupDiv.style('display', 'none');
     return;
   }
 
@@ -1579,42 +1589,51 @@ function checkInactivity() {
   if (elapsed > TIMEOUT_FRAMES) {
     let remainingSeconds = Math.ceil((RESET_FRAMES - elapsed) / 60);
     drawTimeoutPopup(remainingSeconds);
+  } else {
+    // 경고 시간이 아니면 팝업 숨김
+    if (timeoutPopupDiv) timeoutPopupDiv.style('display', 'none');
   }
 }
 
-// [추가] 경고 팝업 그리기 (화면 중앙)
+// [함수 교체] drawTimeoutPopup (HTML DOM 버전) < HTML이지만 그냥 편한거 쓰기로 할까요...?
 function drawTimeoutPopup(sec) {
-  push();
-  // 화면 전체를 덮어야 하므로 원본 좌표계 무시하고 윈도우 기준 그리기
-  resetMatrix(); 
-  
-  // 배경 딤(Dim) 처리
-  fill(0, 150); 
-  noStroke();
-  rectMode(CORNER);
-  rect(0, 0, windowWidth, windowHeight);
+  // DOM 요소가 없으면 생성 (최초 1회)
+  if (!timeoutPopupDiv) {
+    timeoutPopupDiv = createDiv('');
+    timeoutPopupDiv.id('timeout-popup');
+    
+    // 스타일 설정 (QR 팝업(9999)보다 높은 10000 설정)
+    timeoutPopupDiv.style('position', 'fixed');
+    timeoutPopupDiv.style('top', '0');
+    timeoutPopupDiv.style('left', '0');
+    timeoutPopupDiv.style('width', '100vw');
+    timeoutPopupDiv.style('height', '100vh');
+    timeoutPopupDiv.style('background-color', 'rgba(0, 0, 0, 0.6)'); // 배경 딤 처리
+    timeoutPopupDiv.style('z-index', '10000'); // 최상위 레벨
+    timeoutPopupDiv.style('display', 'flex');
+    timeoutPopupDiv.style('justify-content', 'center');
+    timeoutPopupDiv.style('align-items', 'center');
+    timeoutPopupDiv.style('flex-direction', 'column');
+  }
 
-  // 팝업 박스
-  rectMode(CENTER);
-  fill(255); 
-  stroke(0); strokeWeight(2);
-  rect(windowWidth/2, windowHeight/2, 500, 300, 20);
-
-  // 텍스트
-  textAlign(CENTER, CENTER);
-  fill(0); noStroke();
+  // 내용 업데이트
+  // 스타일은 인라인이나 클래스로 더 예쁘게 꾸밀 수 있습니다.
+  timeoutPopupDiv.html(`
+    <div style="
+      background: white; 
+      padding: 40px; 
+      border-radius: 20px; 
+      text-align: center; 
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      border: 2px solid black;
+      min-width: 400px;
+    ">
+      <h2 style="margin: 0 0 10px 0; font-size: 30px; font-family: 'HS여름물빛', sans-serif;">아직 꾸미고 계신가요?</h2>
+      <p style="margin: 0 0 20px 0; font-size: 18px; color: #666; font-family: 'Pretendard', sans-serif;">마우스를 움직이면 계속할 수 있어요.</p>
+      <div style="font-size: 60px; font-weight: bold; color: #FF5252; font-family: 'Pretendard', sans-serif;">${sec}</div>
+    </div>
+  `);
   
-  // 폰트가 로드되어 있다면 적용
-  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
-  textSize(40);
-  text("아직 꾸미고 계신가요?", windowWidth/2, windowHeight/2 - 40);
-  
-  if (assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light);
-  textSize(20);
-  text("마우스를 움직이면 계속할 수 있어요.", windowWidth/2, windowHeight/2 + 20);
-
-  // 카운트다운 숫자
-  textSize(60); fill('#FF5252');
-  text(sec, windowWidth/2, windowHeight/2 + 100);
-  pop();
+  // 화면에 표시
+  timeoutPopupDiv.style('display', 'flex');
 }

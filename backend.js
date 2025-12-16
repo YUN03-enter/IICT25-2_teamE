@@ -215,32 +215,38 @@ function parsing(msg) {
 
 
 // ==========================================
-// 3. 이미지 업로드 및 QR 생성 함수
+// 3. 이미지 업로드 및 QR 생성 함수 (backend.js)
 // ==========================================
 async function saveAndGenerateQR(imgObject) {
   const qrContainer = document.getElementById("qrcode");
   
-  // 팝업 메시지 < UI디자인 생기면 스타일링 필요
   if (qrContainer) {
-    qrContainer.style.display = 'block'; 
+    // [수정] 팝업 컨테이너 스타일 (819x869, 중앙 정렬, z-index 9999)
+    qrContainer.style.display = 'block';
+    qrContainer.style.width = '819px';
+    qrContainer.style.height = '869px';
+    qrContainer.style.borderRadius = '15px';
+    qrContainer.style.backgroundColor = '#FFFFFF';
+    qrContainer.style.position = 'fixed';
+    qrContainer.style.top = '50%';
+    qrContainer.style.left = '50%';
+    qrContainer.style.transform = 'translate(-50%, -50%)';
+    qrContainer.style.zIndex = '9999';
+    qrContainer.style.boxShadow = '0 0 20px rgba(0,0,0,0.3)';
+    
+    // 로딩 중 메시지
     qrContainer.innerHTML = `
-      <div style="text-align: center; color: #333;">
-        <p><b>이미지 생성 중...</b></p>
+      <div style="display:flex; justify-content:center; align-items:center; height:100%; color:#555;">
+        <p>이미지 생성 중...</p>
       </div>`; 
   }
 
   try {
-    // 이미지 크기만큼의 임시 그래픽 버퍼 생성
     let pg = createGraphics(imgObject.width, imgObject.height);
-    
-    // 버퍼에 result 이미지를 그대로 그리기 (0, 0 위치에)
     pg.image(imgObject, 0, 0); 
-    
-    // 버퍼 내용을 Base64 데이터로 변환
     let canvasData = pg.elt.toDataURL('image/png');
-    pg.remove(); // 메모리 정리
+    pg.remove(); 
     
-    // Cloudinary 업로드 준비
     const formData = new FormData();
     formData.append('file', canvasData);
     formData.append('upload_preset', UPLOAD_PRESET); 
@@ -256,20 +262,60 @@ async function saveAndGenerateQR(imgObject) {
       console.log("✅ 업로드 성공:", result.secure_url);
       
       if (qrContainer) {
+        // 내부 초기화
         qrContainer.innerHTML = ""; 
-        new QRCode(qrContainer, {
+
+        // 1. QR 코드 영역 (512x512, top:110, left:154)
+        // QRCode 라이브러리는 div 안에 canvas/img를 생성하므로 래퍼 div를 위치시킵니다.
+        let qrWrapper = document.createElement('div');
+        qrWrapper.style.position = 'absolute';
+        qrWrapper.style.width = '512px';
+        qrWrapper.style.height = '512px';
+        qrWrapper.style.left = '154px';
+        qrWrapper.style.top = '110px';
+        qrContainer.appendChild(qrWrapper);
+
+        new QRCode(qrWrapper, {
           text: result.secure_url,
-          width: 200,
-          height: 200,
+          width: 512,
+          height: 512,
           colorDark : "#000000",
           colorLight : "#ffffff",
           correctLevel : QRCode.CorrectLevel.H
         });
+
+        // 2. 텍스트 영역 ("이용해주셔서 감사합니다.")
+        // (83, 698), Pretendard Regular 35, #5D5D5D, 자간 5%
+        let textDiv = document.createElement('div');
+        textDiv.innerText = "이용해주셔서 감사합니다.";
+        textDiv.style.position = 'absolute';
+        textDiv.style.left = '83px';
+        textDiv.style.top = '698px';
+        // 중앙 정렬을 위해 너비를 명시해야 합니다. (전체너비 819 - 좌우여백 83*2 ? or 100%)
+        // 명세상 (83, 698)이 텍스트 박스 시작점이고 "가운데 정렬"이라면,
+        // 텍스트 박스 너비는 819 - 83 - 83 = 653px 정도로 추정됩니다.
+        textDiv.style.width = '653px'; 
+        textDiv.style.textAlign = 'center';
         
+        textDiv.style.fontFamily = "'프리텐다드', 'Pretendard', sans-serif";
+        textDiv.style.fontSize = '35px';
+        textDiv.style.fontWeight = '400'; // Regular
+        textDiv.style.color = '#5D5D5D';
+        textDiv.style.letterSpacing = '0.05em'; // 5%
+        textDiv.style.lineHeight = 'normal'; // Auto
+        
+        qrContainer.appendChild(textDiv);
+
+        // 3. 닫기 버튼 (UX상 필요하다면 추가, 디자인 명세에 없다면 제거 가능)
+        // 일단 우측 상단에 작게 숨겨두거나 하단에 배치
         let closeBtn = document.createElement('button');
-        closeBtn.innerText = '닫기';
-        closeBtn.style.marginTop = '15px';
-        closeBtn.style.padding = '8px 20px';
+        closeBtn.innerText = '×';
+        closeBtn.style.position = 'absolute';
+        closeBtn.style.top = '20px';
+        closeBtn.style.right = '20px';
+        closeBtn.style.background = 'transparent';
+        closeBtn.style.border = 'none';
+        closeBtn.style.fontSize = '30px';
         closeBtn.style.cursor = 'pointer';
         closeBtn.onclick = () => { qrContainer.style.display = 'none'; };
         qrContainer.appendChild(closeBtn);
@@ -281,7 +327,7 @@ async function saveAndGenerateQR(imgObject) {
   } catch (error) {
     console.error("❌ 에러 발생:", error);
     if(qrContainer) {
-        qrContainer.innerHTML = `<p style="color:red;">오류가 발생했습니다.<br>${error.message}</p>`;
+        qrContainer.innerHTML = `<p style="color:red; text-align:center; padding-top:400px;">오류가 발생했습니다.<br>${error.message}</p>`;
         setTimeout(() => { qrContainer.style.display = 'none'; }, 3000); 
     }
   }
