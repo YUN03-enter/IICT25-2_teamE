@@ -236,6 +236,7 @@ function preload() {
   // [폰트 로드] - 에러 발생 시 콘솔에 경고만 출력하고 진행
   try {
     assets.fonts.pretendard_bold = loadFont("data/fonts/Pretendard-Bold.otf");
+    assets.fonts.pretendard_extrabold = loadFont("data/fonts/Pretendard-ExtraBold.otf");
     assets.fonts.pretendard_light = loadFont("data/fonts/Pretendard-Light.otf");
     assets.fonts.pretendard_semibold = loadFont("data/fonts/Pretendard-SemiBold.otf");
     assets.fonts.hsyeolummulbit = loadFont("data/fonts/HSYeolumMulbit.ttf");
@@ -657,7 +658,7 @@ function drawReflection() {
 
 // [0-3] 메시지 2
 function drawIntroMsg2() {
-  if (assets.fonts.pretendard_semibold) textFont(assets.fonts.pretendard_semibold);
+  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(65); fill(0); textAlign(CENTER, TOP);
   text("2025년을 보내셨군요,", BASE_W/2, 491); 
   
@@ -678,7 +679,7 @@ function drawIntroMsg2() {
 
 // [0-4] 메시지 3
 function drawIntroMsg3() {
-  if (assets.fonts.pretendard_semibold) textFont(assets.fonts.pretendard_semibold); else textStyle(BOLD);
+  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit); else textStyle(BOLD);
   textSize(65); fill(0); textAlign(CENTER, TOP);
   text("이제 2026년으로 넘어가볼까요?", BASE_W/2, 421); 
   autoTransition(SCENE.GOAL, 3);
@@ -707,6 +708,21 @@ function drawGoalSelect() {
 
 // [2] 세부 목표 선택 (가장 복잡한 화면)
 function drawDetailSelect() {
+  // 0. 선택 안내 문구 그리기 - Y좌표가 다 다름!
+  const guideYPositions = {
+    'career': 161,
+    'love': 95,
+    'relax': 102,
+    'relation': 164,
+    'adventure': 155
+  };
+
+  let guideY = guideYPositions[userData.goalCategory] || 100; // 없으면 기본값 100
+
+  if (assets.fonts.pretendard_semibold) textFont(assets.fonts.pretendard_semibold);
+  textSize(28); fill(0); textAlign(LEFT, TOP);
+  text("당신의 상황과 제일 잘 맞는 세부 목표를 선택해주세요.", 91 * scaleX, guideY * scaleY);
+
   if(assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(65); fill(0); textAlign(LEFT, TOP);
   let slogan = userData.goalSlogan.replace(/\n/g, " ");
@@ -799,9 +815,33 @@ function drawDetailSelect() {
 
 // [3] LLM 로딩
 function drawLLMLoading() {
-  textSize(50); fill(0); textAlign(CENTER, CENTER);
-  text("문장 생성 중...", BASE_W/2, 500*scaleY);
-  push(); translate(BASE_W/2, 600); rotate(frameCount*5); rect(0,0,50,50); pop();
+  textAlign(LEFT, TOP); fill(0);
+  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
+  textSize(60);
+  text("당신에게 어울리는 문장을 찾고 있습니다.", 165 * scaleX, 593 * scaleY);
+
+  if (assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light);
+  textSize(35);
+  text("잠시만 기다려주세요.", 371 * scaleX, 751 * scaleY);
+
+
+  // 로딩 애니메이션
+  let centerX = 652 * scaleX + (104 * scaleX); // 652 + 208/2
+  let centerY = 317 * scaleY + (104 * scaleY); // 317 + 208/2
+
+  push();
+  translate(centerX, centerY); 
+  rotate(frameCount * 8); 
+  for (let i = 0; i < 8; i++) {
+    push();
+    rotate(i * 45); // 45도씩 회전하며 배치 (360 / 8 = 45)
+    translate(40, 0); // 중심에서 거리 띄우기
+    noStroke();
+    fill(180);
+    rect(0, -5, 25, 10, 5); // 모서리가 둥근 막대들
+    pop();
+  }
+  pop();
 
 
   if (outLoop && !modelingLLM && modelMessage != null) {
@@ -903,7 +943,7 @@ function drawDecoration() {
   drawImage2x_bg(assets.bg[customResponse.color], BASE_W/2, frameY);
   drawImage2x(assets.ui.macFrame, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
   drawImage4x(assets.ui.bgdots, BASE_W/2-100, frameY-scaleY*50);
-  textSize(17); textFont(assets.fonts.pretendard_bold); textAlign(CENTER, CENTER);
+  textSize(17); textFont(assets.fonts.pretendard_extrabold); textAlign(CENTER, CENTER);
   text(`${customResponse.name}님을 위한 2026년 시즌그리팅`, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
   if (pick_title_mood) {
     let moods = customResponse.mood;
