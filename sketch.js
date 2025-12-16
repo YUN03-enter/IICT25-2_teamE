@@ -385,7 +385,7 @@ function setup() {
     moodBTN.style('border-radius', '10px');
     moodBTN._ispressed = false;
     mouseOvercss(moodBTN, x, y, totalW/5 - 15, 55)
-    mouseClcikedcss(moodBTN, x, y,totalW/5 - 15, 55)
+    mouseClickedcss(moodBTN, x, y,totalW/5 - 15, 55)
     moodBTN.hide()
     customMoodbuttons.push(moodBTN); // 배열에 저장
   }
@@ -405,7 +405,7 @@ function setup() {
     colorBTN.style('border-radius', '10px');
     colorBTN._ispressed = false;
     mouseOvercss(colorBTN, x,y,totalW/5 - 15, 55)
-    mouseClcikedcss(colorBTN, x,y,totalW/5 - 15, 55)
+    mouseClickedcss(colorBTN, x,y,totalW/5 - 15, 55)
     colorBTN.hide()
     customColorbuttons.push(colorBTN); // 배열에 저장
   }
@@ -425,7 +425,7 @@ function setup() {
     fontBTN.style("font-family", customFont[i]);
     fontBTN._ispressed = false;
     mouseOvercss(fontBTN, x,y,totalW/5 - 15, 55)
-    mouseClcikedcss(fontBTN, x,y,totalW/5 - 15, 55)
+    mouseClickedcss(fontBTN, x,y,totalW/5 - 15, 55)
     fontBTN.hide()
     customFontbuttons.push(fontBTN); // 배열에 저장
   }
@@ -831,14 +831,17 @@ function drawLLMLoading() {
 
   push();
   translate(centerX, centerY); 
-  rotate(frameCount * 8); 
   for (let i = 0; i < 8; i++) {
     push();
-    rotate(i * 45); // 45도씩 회전하며 배치 (360 / 8 = 45)
-    translate(40, 0); // 중심에서 거리 띄우기
+    rotate(i * 45);    // 0도, 45도, 90도... 배치
+    translate(40, 0);  // 중심에서 40만큼 떨어진 곳
+    
+    let alphaStep = (int(frameCount / 5) + i) % 8; 
+    let alpha = map(alphaStep, 0, 7, 50, 255); // 투명도 변화
+
+    fill(160, alpha); 
     noStroke();
-    fill(180);
-    rect(0, -5, 25, 10, 5); // 모서리가 둥근 막대들
+    rect(0, -6, 40, 12, 6); // 둥글고 긴 막대
     pop();
   }
   pop();
@@ -1205,7 +1208,11 @@ function drawRoughEllipse(x, y, w, h, bgCol, isSelected, label, onClick) {
       window.isClicking = true; onClick(); setTimeout(() => window.isClicking = false, 300);
     }
   }
-  push(); translate(x, y); stroke(0); strokeWeight(isSelected ? 4 : 2); fill(bgCol);
+  push(); translate(x, y); stroke(0); strokeWeight(isSelected ? 4 : 2); 
+  
+  // 수정: 선택되면 배경 검은색, 아니면 원래 색
+  fill(isSelected ? 0: bgCol);
+
   beginShape();
   for (let a = 0; a < 360; a += 5) { 
     let angle = a; let offset = map(noise(a * 0.1, frameCount * 0.01), 0, 1, -2, 2); 
@@ -1214,7 +1221,10 @@ function drawRoughEllipse(x, y, w, h, bgCol, isSelected, label, onClick) {
   }
   endShape(CLOSE);
   if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
-  textAlign(CENTER, CENTER); textSize(35); fill(0); noStroke(); text(label, 0, 0); pop();
+  textAlign(CENTER, CENTER); textSize(35); 
+  // 수정: 선택되면 글씨 흰색, 아니면 검은색
+  fill(isSelected ? 255: 0); 
+  noStroke(); text(label, 0, 0); pop();
 }
 
 // [UI] 타원 버튼 (1단계)
@@ -1231,7 +1241,11 @@ function drawGoalEllipse(x, y, w, h, label, subLabel, bgCol, themeKey, goalKey) 
       setTimeout(() => window.isClicking = false, 300);
     }
   }
-  push(); translate(x, y); stroke(borderCol); strokeWeight(borderW); fill(bgCol);
+  push(); translate(x, y); stroke(borderCol); strokeWeight(borderW); 
+  
+  // 수정: 호버 시 배경 검은색, 아니면 원래 테마색
+  fill(isHover ? 0 : bgCol);
+
   beginShape();
   for (let a = 0; a < 360; a += 5) {
     let offset = map(noise(a * 0.1 + 100), 0, 1, -3, 3);
@@ -1239,7 +1253,10 @@ function drawGoalEllipse(x, y, w, h, label, subLabel, bgCol, themeKey, goalKey) 
     vertex(rX * cos(a), rY * sin(a));
   }
   endShape(CLOSE);
-  fill(0); noStroke(); textAlign(CENTER, CENTER);
+
+  // 수정: 호버 시 글씨 흰색, 아니면 검은색
+  fill(isHover ? 255 : 0); 
+  noStroke(); textAlign(CENTER, CENTER);
   if(assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(35); text(`[${label}]`, 0, -30); 
   if(assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light);
