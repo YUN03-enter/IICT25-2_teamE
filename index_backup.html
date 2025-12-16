@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.11.11/lib/p5.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.11.11/lib/addons/p5.sound.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script> // QR 코드 관련
+    <link rel="stylesheet" type="text/css" href="style.css">
+    <meta charset="utf-8" />
+
+  </head>
+  <body>
+    <main>
+    </main>
+    <div id="p5Container"></div>
+    <div id="questionArea"></div>
+    <div id="qrcode"></div> // QR 코드 관련
+    <script src="sketch.js"></script>
+    <script src="custom.js"></script>
+    <script src="view.js"></script>
+    <script src="backend.js"></script>
+  </body>
+</html>
+
+
+
+  // Scene 2 직접 입력창 위치 동기화
+  if (currentState === SCENE.DETAIL && userData.isDirectInput) {
+    let options = DETAIL_OPTIONS[userData.goalCategory] || [];
+    let btnY = (options.length === 3) ? 770 : 810;
+    
+    let domX = startX + (91 + 30) * S; 
+    let domY = startY + (btnY - 39.5) * S; // 중앙 정렬 보정
+    
+    detailInput.position(domX, domY);
+    detailInput.show();
+    if (frameCount % 60 === 0) detailInput.elt.focus();
+  } else {
+    detailInput.hide();
+  }

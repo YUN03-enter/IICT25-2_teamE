@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.11.11/lib/p5.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.11.11/lib/addons/p5.sound.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2026 Season's Greetings</title>
+    <style>
+    @font-face {
+    font-family: "노트 세리프 KR";
+    src: url("./data/fonts/NotoSerifKR-VariableFont_wght.ttf") format("truetype");}
+    
+    @font-face {
+    font-family: "가비아 흘돋";
+    src: url("./data/fonts/GabiaHeuldot.ttf") format("truetype");}
+
+    @font-face {
+    font-family: "DOS 고딕";
+    src: url("./data/fonts/DOSGothic.ttf") format("truetype");}
+
+    @font-face {
+    font-family: "HS여름물빛";
+    src: url("./data/fonts/HSYeolumMulbit.ttf") format("truetype");}
+    
+    @font-face {
+    font-family: "프리텐다드";
+    src: url("./data/fonts/Pretendard-Regular.otf") format("opentype");}
+
+
+    body {
+        margin: 0;
+        padding: 0;
+        background-color: #eeeeee; /* 캔버스 바깥 배경 (연회색) */
+
+        /* 일단 화면 정중앙 배치 */
+        display: flex;
+        justify-content: center;
+        align-items: flex-start; /* 세로 스크롤을 위해 상단 정렬 */
+        min-height: 1000px;
+        overflow-x: hidden;
+        overflow-y: hidden;
+      }
+
+      p5.js /*캔버스 스타일*/
+      #p5-container { 
+        margin-top: 50px; /* 상단 여백 */ 
+        margin-bottom: 50px; 
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1); /* 살짝 그림자 줘서 고급스럽게 */ 
+        height: 70vh; 
+        width: 100%;
+        z-index: 1;
+        position: fixed;
+        top:0;
+       }
+
+      #questionArea {
+      display : none;
+      padding: 40px;
+      min-height: 1100px; 
+      top : 0;
+      left: 0;
+      width: 100%; 
+      z-index: 2;
+      position: absolute;
+      }
+
+
+
+    </style>
+  </head>
+  <body>
+    <main id="p5-container"></main>
+    <div id="questionArea"></div>
+    <div id="qrcode" style="display:none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 9999; padding: 20px; background: white; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.5);"></div>
+    <script src="backend.js"></script>
+    <script src="sketch.js"></script>
+    <script src="userDeco.js"></script>
+    <script src="custom.js"></script>
+    <script src="apikey.js"></script>
+  </body>
+</html>
