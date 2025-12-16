@@ -11,6 +11,7 @@ let choose_now = -1;
 let resize_index = -1;
 let result;
 let last_step = false;
+let showConfirmPopup = false;
 
 let scaleX, scaleY;
 // ==========================================
@@ -936,90 +937,98 @@ function drawSentenceSelect() {
 // [6] 스티커 생성 로딩
 function drawStickerLoading() {
   textSize(50); fill(0); textAlign(CENTER, CENTER);
-  text("스티커 제작 중...", BASE_W/2, 500*scaleY);
+  text("어울리는 스티커를 제작중입니다.", BASE_W/2, 500*scaleY);
   if(frameCount - sceneStartFrame > 90) changeScene(SCENE.DECO); // 1.5초
 }
 
 // [7] 꾸미기 화면
+// 일단은 확정하시겠습니까 팝업 띄우는거 추가할 겸 만져봤어요. 문제 생기면 저 깨워주세요..!
 function drawDecoration() {
-  // assets.bg[customResponse.color]
-  // fill(userData.cardBgColor); rect(BASE_W/2, BASE_H_TALL/2, BASE_W, BASE_H_TALL);
-  textSize(60); fill(0); textAlign(CENTER, CENTER); textFont(assets.fonts.hsyeolummulbit);
+  // 1. 배경 및 기본 프레임
+  textSize(60); fill(0); textAlign(CENTER, CENTER); 
+  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   text("원하는 대로 꾸며보세요!", BASE_W/2, 100*scaleY);
+  
   let frameY = scaleY*500;
-  drawImage2x_bg(assets.bg[customResponse.color], BASE_W/2, frameY);
-  drawImage2x(assets.ui.macFrame, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
+  if (customResponse && assets.bg[customResponse.color]) {
+      drawImage2x_bg(assets.bg[customResponse.color], BASE_W/2, frameY);
+      drawImage2x(assets.ui.macFrame, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
+  }
   drawImage4x(assets.ui.bgdots, BASE_W/2-100, frameY-scaleY*50);
-  textSize(17); textFont(assets.fonts.pretendard_extrabold); textAlign(CENTER, CENTER);
-  text(`${customResponse.name}님을 위한 2026년 시즌그리팅`, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
+
+  // 2. 타이틀 및 텍스트 정보
+  textSize(17); 
+  if(assets.fonts.pretendard_bold) textFont(assets.fonts.pretendard_bold);
+  textAlign(CENTER, CENTER);
+  if(customResponse.name) text(`${customResponse.name}님을 위한 2026년 시즌그리팅`, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
+
   if (pick_title_mood) {
     let moods = customResponse.mood;
-    if(moods.length == 1) {
-      title_mood = moods[0];
-    } else {
-      let random_title = int(random(0,moods.length));
-      title_mood = moods[random_title];
-    }
-    pick_title_mood = !pick_title_mood
+    if(moods.length == 1) { title_mood = moods[0]; } 
+    else { let random_title = int(random(0,moods.length)); title_mood = moods[random_title]; }
+    pick_title_mood = !pick_title_mood;
   }
+  
   let title_stk_load = customMoodinEng[title_mood];
-  push();
-  imageMode(CORNER);
-  image(assets.titles[title_stk_load], BASE_W/2 - scaleX*430, frameY-scaleY*290 + 40);
-  let content_font_loas = customFontinEng[customResponse.font[0]];
-  let contentColor;
-  if (customResponse.color[0] == '검정') {contentColor = 255} else {contentColor = 0};
-  textSize(25); fill(contentColor); textAlign(RIGHT, BOTTOM); textFont(assets.fonts[content_font_loas]);
-  text(userData.selectedSentence.content, BASE_W/2 + scaleX*assets.ui.macFrame.width/4 - scaleX*20, frameY+scaleY*150);
-  textSize(15); fill(contentColor); textAlign(RIGHT, TOP); textFont(assets.fonts.pretendard_light);
-  text(`- ${userData.selectedSentence.author} <${userData.selectedSentence.book}>`, BASE_W/2 + scaleX*assets.ui.macFrame.width/4 - scaleX*20, frameY+scaleY*170);
-  pop();
+  if(assets.titles[title_stk_load]) {
+      push(); imageMode(CORNER);
+      image(assets.titles[title_stk_load], BASE_W/2 - scaleX*430, frameY-scaleY*290 + 40);
+      
+      let content_font_loas = customFontinEng[customResponse.font[0]];
+      let contentColor = (customResponse.color[0] == '검정') ? 255 : 0;
+      
+      textSize(25); fill(contentColor); textAlign(RIGHT, BOTTOM); 
+      if(assets.fonts[content_font_loas]) textFont(assets.fonts[content_font_loas]);
+      text(userData.selectedSentence.content, BASE_W/2 + scaleX*assets.ui.macFrame.width/4 - scaleX*20, frameY+scaleY*150);
+      
+      textSize(15); fill(contentColor); textAlign(RIGHT, TOP); 
+      if(assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light);
+      text(`- ${userData.selectedSentence.author} <${userData.selectedSentence.book}>`, BASE_W/2 + scaleX*assets.ui.macFrame.width/4 - scaleX*20, frameY+scaleY*170);
+      pop();
+  }
 
+  // 3. 스티커 후보군 로직 (기존 유지)
   if (pick_stk_candidates) {
-    let moods = customResponse.mood;
-    let group_count = moods.length;
-    let a = int(16/group_count)
-    let now = 0;
-    for (let i =0; i<group_count-1;i++) {
-      let cuts = [];
-      let mood_name = customMoodinEng[moods[i]];
-      for (let t=0; t<a;t++) {
-        let num = int(random(0, customStickers[mood_name]));
-        while (cuts.includes(num)) {
-          num = int(random(0, customStickers[mood_name]));
-        };
-        cuts.push(num);
-        let find_stk = assets.stickers[mood_name][num]
-        let obj;
-        if (now < 4) {obj = {x: 60, y: scaleY*(250 + now*200), width: 80, height: scaleY*80, angle : 0} } 
-        else if (now <8) {obj = {x: 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0}}
-        else if (now < 12) { obj = {x: BASE_W - 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
-        else if (now < 16) { obj = {x: BASE_W - 60, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
-        let new_cand = {sticker_img : find_stk, info : obj};
-        candidates.push(new_cand);
-        now += 1
-      }
-    }
-    let cuts = [];
-    let mood_name = customMoodinEng[moods[group_count-1]];
-    let rest = 16 - (group_count-1)*a;
-    for (let t=0; t<rest;t++) {
-      let num = int(random(0, customStickers[mood_name]));
-      while (cuts.includes(num)) {
-        num = int(random(0, customStickers[mood_name]));
-      }
-      cuts.push(num);
-      let find_stk = assets.stickers[mood_name][num]
-      let obj;
-        if (now < 4) {obj = {x: 60, y: scaleY*(250 + now*200), width: 80, height: scaleY*80, angle : 0} } 
-        else if (now <8) {obj = {x: 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0}}
-        else if (now < 12) { obj = {x: BASE_W - 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
-        else if (now < 16) { obj = {x: BASE_W - 60, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
-        let new_cand = {sticker_img : find_stk, info : obj};
-        candidates.push(new_cand);
-        now += 1
-    }
-    pick_stk_candidates = !pick_stk_candidates;
+     let moods = customResponse.mood;
+     let group_count = moods.length;
+     let a = int(16/group_count);
+     let now = 0;
+     for (let i =0; i<group_count-1;i++) {
+       let cuts = [];
+       let mood_name = customMoodinEng[moods[i]];
+       for (let t=0; t<a;t++) {
+         let num = int(random(0, customStickers[mood_name]));
+         while (cuts.includes(num)) { num = int(random(0, customStickers[mood_name])); };
+         cuts.push(num);
+         let find_stk = assets.stickers[mood_name][num];
+         let obj;
+         if (now < 4) {obj = {x: 60, y: scaleY*(250 + now*200), width: 80, height: scaleY*80, angle : 0} } 
+         else if (now <8) {obj = {x: 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0}}
+         else if (now < 12) { obj = {x: BASE_W - 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
+         else if (now < 16) { obj = {x: BASE_W - 60, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
+         let new_cand = {sticker_img : find_stk, info : obj};
+         candidates.push(new_cand);
+         now += 1;
+       }
+     }
+     let cuts = [];
+     let mood_name = customMoodinEng[moods[group_count-1]];
+     let rest = 16 - (group_count-1)*a;
+     for (let t=0; t<rest;t++) {
+       let num = int(random(0, customStickers[mood_name]));
+       while (cuts.includes(num)) { num = int(random(0, customStickers[mood_name])); }
+       cuts.push(num);
+       let find_stk = assets.stickers[mood_name][num];
+       let obj;
+       if (now < 4) {obj = {x: 60, y: scaleY*(250 + now*200), width: 80, height: scaleY*80, angle : 0} } 
+       else if (now <8) {obj = {x: 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0}}
+       else if (now < 12) { obj = {x: BASE_W - 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
+       else if (now < 16) { obj = {x: BASE_W - 60, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
+       let new_cand = {sticker_img : find_stk, info : obj};
+       candidates.push(new_cand);
+       now += 1;
+     }
+     pick_stk_candidates = !pick_stk_candidates;
   }
 
   if (customResponse.img != null) {
@@ -1028,101 +1037,131 @@ function drawDecoration() {
     image(assets.ui.photoFrame, BASE_W/2 + assets.ui.macFrame.width/4 - 150, frameY-100, 279.39, 222.27);
   }
 
+  // 4. 스티커 그리기
   for (let i=0;i<16;i++) {
-    push();
-    let sticker_draw = candidates[i];
-    translate(sticker_draw.info.x, sticker_draw.info.y);
-    rotate(sticker_draw.info.angle);
-    image(sticker_draw.sticker_img, 0,0, sticker_draw.info.width, sticker_draw.info.height) 
-    pop();
+    if(candidates[i]) {
+        push();
+        let sticker_draw = candidates[i];
+        translate(sticker_draw.info.x, sticker_draw.info.y);
+        rotate(sticker_draw.info.angle);
+        image(sticker_draw.sticker_img, 0,0, sticker_draw.info.width, sticker_draw.info.height) 
+        pop();
+    }
   }
 
-    if (choose_now != -1 && (candidates[choose_now].info.x != 180 || candidates[choose_now].info.x != 60 || candidates[choose_now].info.x != BASE_W - 180 || candidates[choose_now].info.x != BASE_W - 60)) {
+  // 5. 스티커 조작 UI (팝업 없을 때만 표시)
+  if (!showConfirmPopup && choose_now != -1 && candidates[choose_now]) {
       let stk = candidates[choose_now];
-      push();
-      translate(stk.info.x, stk.info.y);
-      rotate(stk.info.angle);
-      noFill();
-      stroke(220);
-      strokeWeight(2);
-      rectMode(CENTER);
-      rect(0,0, stk.info.width + 10, stk.info.height + 10);
+      // 캔버스 밖으로 나가거나 팔레트 영역에 있으면 조작 UI 안 띄우는 조건 등은 유지
+      if (stk.info.x != 180 && stk.info.x != 60 && stk.info.x != BASE_W - 180 && stk.info.x != BASE_W - 60) {
+          push();
+          translate(stk.info.x, stk.info.y);
+          rotate(stk.info.angle);
+          noFill(); stroke(220); strokeWeight(2); rectMode(CENTER);
+          rect(0,0, stk.info.width + 10, stk.info.height + 10);
+          
+          fill(255, 0, 0); noStroke();
+          let bx = 0 + stk.info.width / 2; let by = 0 - stk.info.height / 2;
+          circle(bx + 10, by - 10, 20); fill(255); textSize(10); text('X', bx + 10, by - 10);
+          
+          fill(0, 0, 255);
+          let rx = 0 - stk.info.width / 2; let ry = 0 + stk.info.height / 2;
+          circle(rx - 10, ry + 10, 20); fill(255); textSize(10); text('↺', rx - 10, ry + 10);
+          
+          fill(0, 255, 0);
+          let sx = 0 + stk.info.width / 2; let sy = 0 + stk.info.height / 2;
+          circle(sx + 10, sy + 10, 20); fill(255); textSize(10); text('↔', sx + 10, sy + 10);
 
-      // X 버튼 (오른쪽 상단)
-      fill(255, 0, 0);
-      noStroke();
-      let bx = 0 + stk.info.width / 2;
-      let by = 0 - stk.info.height / 2;
-      circle(bx + 10, by - 10, 20);
-      fill(255); textSize(10); text('X', bx + 10, by - 10);
-
-      // 회전 버튼 (왼쪽 하단)
-      fill(0, 0, 255);
-      let rx = 0 - stk.info.width / 2;
-      let ry = 0 + stk.info.height / 2;
-      circle(rx - 10, ry + 10, 20);
-      fill(255); textSize(10); text('↺', rx - 10, ry + 10);
-
-      // 크기 조절 버튼 (오른쪽 하단)
-      fill(0, 255, 0);
-      let sx = 0 + stk.info.width / 2;
-      let sy = 0 + stk.info.height / 2;
-      circle(sx + 10, sy + 10, 20);
-      fill(255); textSize(10); text('↔', sx + 10, sy + 10);
-
-
-      // 클릭용 변수
-      let dx = mouseX - stk.info.x;
-      let dy = mouseY -stk.info.y;
-
-      let rotatedX = cos(-stk.info.angle)*dx - sin(-stk.info.angle)*dy;
-      let rotatedY = sin(-stk.info.angle)*dx + cos(-stk.info.angle)*dy;
-
-      let btnX_x = bx + 10;  // 버튼 중심 x (translate 기준)
-      let btnY_x = by - 10;  // 버튼 중심 y (translate 기준)
-
-      let btnX_r = rx-10
-      let btnY_r = ry+10;
-
-      let btnX_s = sx + 10;
-      let btnY_s = sy + 10;
-
-      let d_x = dist(rotatedX, rotatedY, btnX_x, btnY_x);
-      let d_r = dist(rotatedX, rotatedY, btnX_r, btnY_r);
-      let d_s = dist(rotatedX, rotatedY, btnX_s, btnY_s);
-      // if (mouseIsPressed && ((mouseX - stk.info.x - (bx + 10))**2 + (mouseY -stk.info.y - 50 - (by-10))**2) <=400 ) {
-      if (mouseIsPressed && d_x <= 20) {
-        candidates[choose_now].info.angle = 0;
-        candidates[choose_now].info.width = 80;
-        candidates[choose_now].info.height = scaleY*80;
-        if ( choose_now <4 ) {candidates[choose_now].info.x = 60; candidates[choose_now].info.y = scaleY*(250 + choose_now*200) }
-        else if (choose_now <8) {candidates[choose_now].info.x = 180; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
-        else if (choose_now < 12) {candidates[choose_now].info.x = BASE_W - 180; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
-        else if (choose_now < 16) {candidates[choose_now].info.x = BASE_W - 60; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
-      choose_now = -1;
-    }
-
-    if (mouseIsPressed && d_r <=20 ) {
-      candidates[choose_now].info.angle += PI/2;}
-
-    if (mouseIsPressed && d_s <=20) {
-      resize_index = choose_now;
-    }
-    pop();
+          let dx = mouseX - stk.info.x; let dy = mouseY -stk.info.y;
+          let rotatedX = cos(-stk.info.angle)*dx - sin(-stk.info.angle)*dy;
+          let rotatedY = sin(-stk.info.angle)*dx + cos(-stk.info.angle)*dy;
+          
+          let d_x = dist(rotatedX, rotatedY, bx + 10, by - 10);
+          if (mouseIsPressed && d_x <= 20) {
+             candidates[choose_now].info.angle = 0;
+             candidates[choose_now].info.width = 80;
+             candidates[choose_now].info.height = scaleY*80;
+             // 원래 위치 복귀 로직
+             if ( choose_now <4 ) {candidates[choose_now].info.x = 60; candidates[choose_now].info.y = scaleY*(250 + choose_now*200) }
+             else if (choose_now <8) {candidates[choose_now].info.x = 180; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
+             else if (choose_now < 12) {candidates[choose_now].info.x = BASE_W - 180; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
+             else if (choose_now < 16) {candidates[choose_now].info.x = BASE_W - 60; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
+             choose_now = -1;
+          }
+          let d_r = dist(rotatedX, rotatedY, rx-10, ry+10);
+          if (mouseIsPressed && d_r <=20 ) { candidates[choose_now].info.angle += PI/2; }
+          let d_s = dist(rotatedX, rotatedY, sx + 10, sy + 10);
+          if (mouseIsPressed && d_s <=20) { resize_index = choose_now; }
+          pop();
+      }
   }
-  
-    if (last_step) {
-      result = get(BASE_W/2-scaleX*assets.ui.macFrame.width/4, frameY - scaleY*assets.ui.macFrame.height/4 - scaleY*assets.bg[customResponse.color].height/4, scaleX*assets.ui.macFrame.width/2, scaleY*assets.bg[customResponse.color].height/2);
-      changeScene(SCENE.RESULT);
-    }
 
-    drawBtn(BASE_W/2, 880*scaleY, 300*scaleX, 80, "제작 완료", () => {
+  // 6. 결과 저장 및 이동
+  if (last_step) {
+      result = get(BASE_W/2-scaleX*assets.ui.macFrame.width/4, 
+                   frameY - scaleY*assets.ui.macFrame.height/4 - scaleY*assets.bg[customResponse.color].height/4, 
+                   scaleX*assets.ui.macFrame.width/2, 
+                   scaleY*assets.bg[customResponse.color].height/2);
+      changeScene(SCENE.RESULT);
+  }
+
+  // 7. [수정] 제작 완료 버튼 -> 팝업 트리거
+  drawBtn(BASE_W/2, 880*scaleY, 300*scaleX, 80, "제작 완료", () => {
     choose_now = -1;
-    last_step = true;
+    showConfirmPopup = true; 
+  });
+
+  // 8. [NEW] 확정 팝업
+  if (showConfirmPopup) {
+    let cx = BASE_W / 2;
+    let cy = 500 * scaleY;
+
+    push();
+    rectMode(CENTER);
+
+    // 그림자
+    drawingContext.shadowOffsetX = 10;
+    drawingContext.shadowOffsetY = 10;
+    drawingContext.shadowBlur = 4;
+    drawingContext.shadowColor = 'rgba(0, 0, 0, 0.25)';
+
+    // 박스
+    fill('#FF968F'); 
+    stroke(0); strokeWeight(1);
+    rect(cx, cy, 366 * scaleX, 210 * scaleY, 14);
+
+    // 그림자 해제
+    drawingContext.shadowOffsetX = 0;
+    drawingContext.shadowOffsetY = 0;
+    drawingContext.shadowBlur = 0;
+
+    // 질문 텍스트
+    fill(0); noStroke(); textAlign(CENTER, CENTER);
+    if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
+    textSize(28);
+    // 자간 5% -> p5에서는 textWidth로 계산해서 띄우거나 별도 처리가 없으면 기본값 사용 (여기선 기본 text 사용)
+    text("이대로 확정하시겠습니까?", cx, cy - 30 * scaleY);
+
+    // 버튼
+    let btnW = 100 * scaleX;
+    let btnH = 60 * scaleY;
+    let btnY = cy + 40 * scaleY;
+    
+    // 예 버튼
+    let yesX = cx - 70 * scaleX; 
+    drawPopupBtn(yesX, btnY, btnW, btnH, "예", () => {
+      showConfirmPopup = false;
+      last_step = true;
     });
 
+    // 아니오 버튼
+    let noX = cx + 70 * scaleX;
+    drawPopupBtn(noX, btnY, btnW, btnH, "아니오", () => {
+      showConfirmPopup = false;
+    });
 
-    
+    pop();
+  }
 }
 
 
@@ -1373,6 +1412,7 @@ function mousePressed() {
   lastInteractionFrame = frameCount; // [추가]
 
   if (currentState == SCENE.DECO) {
+    if (showConfirmPopup) return; // [추가]
     for (let idx = 0; idx<16;idx++) { 
       let checking_stk = candidates[idx];
       let x = checking_stk.info.x;
@@ -1536,6 +1576,9 @@ function resetService() {
 
   slicingFor = true;
   last_step = false;
+
+  // [추가] 확정 팝업 상태 초기화
+  showConfirmPopup = false;
 }
 
 
