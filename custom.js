@@ -20,62 +20,131 @@ function mouseOvercss(btn, x, y, w, h) {
 }}); 
 }
 
+// mouse"Clciked"css라 되어 있던 오타 수정했습니다. sketch.js도 바꿨어요.
+// 버튼을 누를 때마다 좌표가 조금씩 밀리는 문제, 제자리를 못 찾아가는 문제를 처리해보고자 했습니다.
+function mouseClickedcss(btn, x, y, w, h) {
   
-function mouseClcikedcss(btn, x,y, w,h) {
+  // [수정] 버튼의 원래 위치와 크기를 버튼 객체 내부에 '박제'합니다.
+  // 이 값은 절대 변하지 않으므로 언제든 원래 자리로 돌아갈 수 있습니다.
+  if (btn._originX === undefined) {
+    btn._originX = x;
+    btn._originY = y;
+    btn._originW = w;
+    btn._originH = h;
+  }
+
   btn.mousePressed(() => {
+    if (customColorbuttons.includes(btn) || customFontbuttons.includes(btn)) {
     btn._ispressed = !btn._ispressed;
+
+    // 1. 현재 누른 버튼의 상태 변화
     if (!btn._ispressed) {
-      btn.position(x,y)
-      btn.size(w, h);
+      // [선택 해제] -> 저장해둔 원래 좌표(_origin)로 정확히 복귀
+      btn.position(btn._originX, btn._originY);
+      btn.size(btn._originW, btn._originH);
+      
+      // 스타일 초기화
       btn.style("background-color", "#ffffff");
+      btn.style("color", "#000000"); // 글씨 검은색
       btn.style("font-size", "20px");
       btn.style("font-weight", "normal");
     } else {
-      btn.size(w*1.02, h*1.02);
-      btn.position(x - w*0.01, y-0.01*h)
-      btn.style("background-color", "#9fcdebff");
+      // [선택됨] -> 원래 좌표 기준으로 확대 및 이동
+      btn.size(btn._originW * 1.02, btn._originH * 1.02);
+      // 커진 크기의 절반만큼(0.01) 왼쪽 위로 이동하여 중심 유지
+      btn.position(btn._originX - btn._originW * 0.01, btn._originY - btn._originH * 0.01);
+      
+      // 스타일 적용 (진회색 반투명 + 흰색 글씨)
+      btn.style("background-color", "rgba(56, 56, 56, 0.5)");
+      btn.style("color", "#ffffff");
       btn.style("font-size", "21px");
       btn.style("font-weight", "bold");
     }
 
-  if (customFontbuttons.includes(btn)) {
-    let idx = customFontbuttons.indexOf(btn);
-    for(let i=0;i<customFontbuttons.length;i++){
-      if (i!==idx && customFontbuttons[i]._ispressed == true){
-        let chn_btn = customFontbuttons[i]
-        chn_btn._ispressed = false;
-        let x = chn_btn.elt.offsetLeft;
-        let y = chn_btn.elt.offsetTop;
-        let w = (width - 50)/5 - 15;
-        let h = 55;
-        chn_btn.position(x+0.01*w, y+0.01*h);
-        chn_btn.size(w,h);
-        chn_btn.style("background-color", "#ffffff");
-        chn_btn.style("font-size", "20px");
-        chn_btn.style("font-weight", "normal");
+    // 2. 단일 선택 로직 (폰트 버튼 그룹)
+    if (customFontbuttons.includes(btn)) {
+      for (let otherBtn of customFontbuttons) {
+        // 내가 아닌 다른 버튼이 켜져 있다면 끔
+        if (otherBtn !== btn && otherBtn._ispressed) {
+          otherBtn._ispressed = false;
+          
+          // [핵심] 다른 버튼도 '그 버튼만의 원래 좌표'로 복귀시킴
+          if (otherBtn._originX !== undefined) {
+             otherBtn.position(otherBtn._originX, otherBtn._originY);
+             otherBtn.size(otherBtn._originW, otherBtn._originH);
+          }
+          
+          otherBtn.style("background-color", "#ffffff");
+          otherBtn.style("color", "#000000");
+          otherBtn.style("font-size", "20px");
+          otherBtn.style("font-weight", "normal");
+        }
       }
     }
-  }
-  else if (customColorbuttons.includes(btn)) {
-    let idx = customColorbuttons.indexOf(btn);
-    for(let i=0;i<customColorbuttons.length;i++){
-      if (i!==idx && customColorbuttons[i]._ispressed == true){
-        let chn_btn = customColorbuttons[i]
-        chn_btn._ispressed = false;
-        let x = chn_btn.elt.offsetLeft;
-        let y = chn_btn.elt.offsetTop;
-        let w = (width - 50)/5 - 15;
-        let h = 55;
-        chn_btn.position(x+0.01*w, y+0.01*h);
-        chn_btn.size(w,h);
-        chn_btn.style("background-color", "#ffffff");
-        chn_btn.style("font-size", "20px");
-        chn_btn.style("font-weight", "normal");
+    // 3. 단일 선택 로직 (색상 버튼 그룹)
+    else if (customColorbuttons.includes(btn)) {
+      for (let otherBtn of customColorbuttons) {
+        if (otherBtn !== btn && otherBtn._ispressed) {
+          otherBtn._ispressed = false;
+          
+          // [핵심] 다른 버튼도 '그 버튼만의 원래 좌표'로 복귀시킴
+          if (otherBtn._originX !== undefined) {
+             otherBtn.position(otherBtn._originX, otherBtn._originY);
+             otherBtn.size(otherBtn._originW, otherBtn._originH);
+          }
+          
+          otherBtn.style("background-color", "#ffffff");
+          otherBtn.style("color", "#000000");
+          otherBtn.style("font-size", "20px");
+          otherBtn.style("font-weight", "normal");
+        }
       }
     }
   }
   
-})};
+  else if (customMoodbuttons.includes(btn)) {
+    let c_ = 0;
+    for (let otherBtn of customMoodbuttons) {
+      // 내가 아닌 다른 버튼이 켜져 있는지 확인
+      if (otherBtn !== btn && otherBtn._ispressed) {c_ += 1;}
+    }
+      if (c_ <= 2) {
+        // 버튼을 켤 수 있음
+        btn._ispressed = !btn._ispressed;
+
+    // 1. 현재 누른 버튼의 상태 변화
+    if (!btn._ispressed) {
+      // [선택 해제] -> 저장해둔 원래 좌표(_origin)로 정확히 복귀
+      btn.position(btn._originX, btn._originY);
+      btn.size(btn._originW, btn._originH);
+      
+      // 스타일 초기화
+      btn.style("background-color", "#ffffff");
+      btn.style("color", "#000000"); // 글씨 검은색
+      btn.style("font-size", "20px");
+      btn.style("font-weight", "normal");
+    } else {
+      // [선택됨] -> 원래 좌표 기준으로 확대 및 이동
+      btn.size(btn._originW * 1.02, btn._originH * 1.02);
+      // 커진 크기의 절반만큼(0.01) 왼쪽 위로 이동하여 중심 유지
+      btn.position(btn._originX - btn._originW * 0.01, btn._originY - btn._originH * 0.01);
+      
+      // 스타일 적용 (진회색 반투명 + 흰색 글씨)
+      btn.style("background-color", "rgba(56, 56, 56, 0.5)");
+      btn.style("color", "#ffffff");
+      btn.style("font-size", "21px");
+      btn.style("font-weight", "bold");
+    }
+
+      }
+      else if (c_ >3) {
+        // 아무 동작도 발생하지 않음
+      }
+  }
+
+});
+
+}
 
 
 function camera_on(){
@@ -139,6 +208,7 @@ function resetCustomInputs() {
     mbtn._ispressed = false;
     mbtn.size(totalW/5 - 15, 55);
     mbtn.style("background-color", "#ffffff");
+    mbtn.style("color", "#000000")
     mbtn.style("font-size", "20px");
     mbtn.style("font-weight", "normal");
     mbtn.hide();                  
@@ -148,6 +218,7 @@ function resetCustomInputs() {
     cbtn._ispressed = false;
     cbtn.size(totalW/5 - 15, 55);
     cbtn.style("background-color", "#ffffff");
+    cbtn.style("color", "#000000")
     cbtn.style("font-size", "20px");
     cbtn.style("font-weight", "normal");
     cbtn.hide();                  
@@ -157,6 +228,7 @@ function resetCustomInputs() {
     fbtn._ispressed = false;
     fbtn.size(totalW/5 - 15, 55);
     fbtn.style("background-color", "#ffffff");
+    fbtn.style("color", "#000000")
     fbtn.style("font-size", "20px");
     fbtn.style("font-weight", "normal");
     fbtn.hide();                  

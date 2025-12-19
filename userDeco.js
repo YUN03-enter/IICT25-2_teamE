@@ -2,7 +2,7 @@ function drawCustomSetup() {
   // [State 5] 결과 확인 및 새로고침 (랜덤 레이아웃)
   c.style('pointer-events', 'none');
   textSize(60); fill(0); textFont(assets.fonts.hsyeolummulbit);text("이제 꾸밀 단계예요!", BASE_W/2, 100*scaleY);
-  textSize(30); fill(0); textFont(assets.fonts.pretendard_light);text("선호하는 스타일을 알려주시면, 저희가 제작해드릴게요.", BASE_W/2, 200*scaleY);
+  push(); textSize(30); textAlign(CENTER, TOP);fill(0); textFont(assets.fonts.pretendard_light);text("선호하는 스타일을 알려주시면, 저희가 제작해드릴게요.", BASE_W/2, 200*scaleY); pop();
 
   const questionArea = select('#questionArea')
   questionArea.style('display', 'block');
@@ -75,10 +75,25 @@ function drawCustomSetup() {
   customResponse['font'] = customFontbuttons.filter(btn => btn._ispressed).map(btn => btn._value);
   customResponse['img'] = cameraImg;
 
-  if (customResponse['name']!= '' && customResponse['mood'].length >= 2 && customResponse['color'].length == 1 && customResponse['font'].length == 1) {
-    createBTN.style("background-color", "#C5E1A5");
-    createBTN.style("color", "#000000ff");
+  if (customResponse['name']!= '' && [2,3].includes(customResponse['mood'].length) && customResponse['color'].length == 1 && customResponse['font'].length == 1) {
+    if (createBTN.style("background-color") === "rgb(121, 113, 113)") {createBTN.style("background-color", "#43E67C")};
+    createBTN.style("color", "#000000");
     createBTN.going_next = true;
+
+    createBTN.elt.addEventListener("mouseenter", function() {
+    createBTN.style("background-color", "#33C565");
+    createBTN.style("font-weight", "bold");
+    createBTN.style("font-size", "21px");
+    })
+
+    createBTN.elt.addEventListener("mouseleave", function() {
+      createBTN.style("background-color", "#43E67C");
+      createBTN.style("font-weight", "normal");
+      createBTN.style("font-size", "20px");
+    })
+  
+    
+    
   } else {
     createBTN.style("background-color", "#797171ff");
     createBTN.style("color", "#ffffffff");  

@@ -9,9 +9,12 @@ let candidates = [];
 let drag_now = -1;
 let choose_now = -1;
 let resize_index = -1;
+let rotate_index = -1;
+let rotateOffset;
 let result;
 let last_step = false;
-
+let showConfirmPopup = false;
+let detail_input_show = 0
 let scaleX, scaleY;
 // ==========================================
 // 1. 설정 및 상태 상수 (Config & Globals)
@@ -22,6 +25,8 @@ let outLoop = true;
 let isDataLoaded = false; 
 let list_;
 let slicingFor = true;
+let floatingSticker_list = []
+
 const SCENE = {
   INTRO: 0,           // 0. 메인 인트로 (시작 버튼 대기)
   INTRO_MSG_1: 0.1,   // 0-1. "벌써 2025년이..." (타이머 자동 넘김)
@@ -52,13 +57,18 @@ const BASE_H_TALL = 1701;   // 꾸미기 화면(7번)용 긴 높이 (스크롤 �
 
 // SCENE.INTRO로 바꾸기
 let currentState = SCENE.INTRO; // 현재 씬 상태
+
 let S = 1;                      // 화면 스케일 비율 (Window Width / 1512)
 let sceneStartFrame = 0;        // 장면 전환 시점의 프레임 (타이머 계산용)
 
-// [추가] 타임아웃용 변수 (30초=1800프레임, 35초=2100프레임)
+// [추가] 타임아웃용 변수
 let lastInteractionFrame = 0; 
-const TIMEOUT_FRAMES = 1800; 
-const RESET_FRAMES = 2100;
+const TIMEOUT_FRAMES = 1800; // 30초=1800프레임
+const WARNING_DURATION = 600; // [수정] 경고 시간 10초 (60 * 10)
+const RESET_FRAMES = TIMEOUT_FRAMES + WARNING_DURATION; // 총 40초 후 리셋
+
+// 타임아웃 팝업용 DOM 변수
+let timeoutPopupDiv = null;
 
 // [사용자 데이터 바구니]
 // 사용자가 선택한 모든 값은 이곳에 저장되어 최종 결과물 생성에 쓰입니다.
@@ -236,6 +246,7 @@ function preload() {
   // [폰트 로드] - 에러 발생 시 콘솔에 경고만 출력하고 진행
   try {
     assets.fonts.pretendard_bold = loadFont("data/fonts/Pretendard-Bold.otf");
+    assets.fonts.pretendard_extrabold = loadFont("data/fonts/Pretendard-ExtraBold.otf");
     assets.fonts.pretendard_light = loadFont("data/fonts/Pretendard-Light.otf");
     assets.fonts.pretendard_semibold = loadFont("data/fonts/Pretendard-SemiBold.otf");
     assets.fonts.hsyeolummulbit = loadFont("data/fonts/HSYeolumMulbit.ttf");
@@ -257,7 +268,7 @@ function preload() {
 
 
 let customQuestions = ['1. 당신의 이름을 입력해주세요.', 
-  '2. 어떤 무드를 선호하시나요? (두 가지 이상 선택)', 
+  '2. 어떤 무드를 선호하시나요? (2개 또는 3개를 선택해주세요.)', 
   '3. 원하는 배경색을 선택해주세요. (한 가지)', 
   '4. 원하는 폰트를 선택해주세요.(한 가지)', 
   '5. 사진을 넣으시겠어요? (선택)'];
@@ -384,7 +395,7 @@ function setup() {
     moodBTN.style('border-radius', '10px');
     moodBTN._ispressed = false;
     mouseOvercss(moodBTN, x, y, totalW/5 - 15, 55)
-    mouseClcikedcss(moodBTN, x, y,totalW/5 - 15, 55)
+    mouseClickedcss(moodBTN, x, y,totalW/5 - 15, 55)
     moodBTN.hide()
     customMoodbuttons.push(moodBTN); // 배열에 저장
   }
@@ -404,7 +415,7 @@ function setup() {
     colorBTN.style('border-radius', '10px');
     colorBTN._ispressed = false;
     mouseOvercss(colorBTN, x,y,totalW/5 - 15, 55)
-    mouseClcikedcss(colorBTN, x,y,totalW/5 - 15, 55)
+    mouseClickedcss(colorBTN, x,y,totalW/5 - 15, 55)
     colorBTN.hide()
     customColorbuttons.push(colorBTN); // 배열에 저장
   }
@@ -424,7 +435,7 @@ function setup() {
     fontBTN.style("font-family", customFont[i]);
     fontBTN._ispressed = false;
     mouseOvercss(fontBTN, x,y,totalW/5 - 15, 55)
-    mouseClcikedcss(fontBTN, x,y,totalW/5 - 15, 55)
+    mouseClickedcss(fontBTN, x,y,totalW/5 - 15, 55)
     fontBTN.hide()
     customFontbuttons.push(fontBTN); // 배열에 저장
   }
@@ -587,7 +598,7 @@ function drawIntro() {
   // 텍스트
   fill(0); textSize(30);
   if (assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light); else textStyle(NORMAL); 
-  text("당신에게 꼭 맞는 문학 문장을 활용한,", 900*scaleX, 580*scaleY);
+  text("당신에게 꼭 맞는 문학 문장을 활용한,", 900*scaleX, 580*scaleY - 20);
   textSize(80); 
   if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit); else textStyle(BOLD); 
   text("2026 시즌 그리팅 만들기", 642*scaleX, 624*scaleY);
@@ -657,7 +668,7 @@ function drawReflection() {
 
 // [0-3] 메시지 2
 function drawIntroMsg2() {
-  if (assets.fonts.pretendard_semibold) textFont(assets.fonts.pretendard_semibold);
+  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(65); fill(0); textAlign(CENTER, TOP);
   text("2025년을 보내셨군요,", BASE_W/2, 491); 
   
@@ -678,7 +689,7 @@ function drawIntroMsg2() {
 
 // [0-4] 메시지 3
 function drawIntroMsg3() {
-  if (assets.fonts.pretendard_semibold) textFont(assets.fonts.pretendard_semibold); else textStyle(BOLD);
+  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit); else textStyle(BOLD);
   textSize(65); fill(0); textAlign(CENTER, TOP);
   text("이제 2026년으로 넘어가볼까요?", BASE_W/2, 421); 
   autoTransition(SCENE.GOAL, 3);
@@ -707,10 +718,26 @@ function drawGoalSelect() {
 
 // [2] 세부 목표 선택 (가장 복잡한 화면)
 function drawDetailSelect() {
+  detail_input_show +=1 // 버튼이 갑자기 튀어나와서 조금 지연시키고자 함.
+  // 0. 선택 안내 문구 그리기 - Y좌표가 다 다름!
+  const guideYPositions = {
+    'career': 161,
+    'love': 150,
+    'relax': 150,
+    'relation': 164,
+    'adventure': 155
+  };
+
+  let guideY = guideYPositions[userData.goalCategory] || 100; // 없으면 기본값 100
+
+  if (assets.fonts.pretendard_semibold) textFont(assets.fonts.pretendard_semibold);
+  textSize(28); fill(0); textAlign(LEFT, BOTTOM);
+  text("당신의 상황과 제일 잘 맞는 세부 목표를 선택해주세요.", 91 * scaleX, guideY * scaleY-5);
+
   if(assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(65); fill(0); textAlign(LEFT, TOP);
   let slogan = userData.goalSlogan.replace(/\n/g, " ");
-  text(`${userData.goalLabel}: ${slogan}`, 91*scaleX, 157*scaleY);
+  text(`${userData.goalLabel}: ${slogan}`, 91*scaleX, guideY*scaleY + 5);
 
   // 1. 스티커 배치 (Back)
   switch(userData.goalCategory) {
@@ -743,12 +770,22 @@ function drawDetailSelect() {
       userData.goalDetail = options[i]; userData.isDirectInput = false; detailInput.value("");
     });
   }
+
+  if (yPositions.length == 3) { 
+    push();stroke(0); strokeWeight(1);
+    fill(255);rectMode(CORNER); rect(91*scaleX, 679*scaleY, 1314*scaleX, 79*scaleY, 20); 
+    fill(200); noStroke(); textFont(assets.fonts.pretendard_bold); textAlign(LEFT, CENTER); textSize(30); text('또는 직접 입력하세요',91*scaleX + 30, 679*scaleY + 79*scaleY/2 - 5);pop();
+  } else {
+    push(); stroke(0); strokeWeight(1);
+    fill(255); rectMode(CORNER); rect(91*scaleX, 722*scaleY, 1314*scaleX, 79*scaleY, 20); 
+    fill(200); noStroke(); textFont(assets.fonts.pretendard_bold); textAlign(LEFT, CENTER); textSize(30); text('또는 직접 입력하세요',91*scaleX + 30, 722*scaleY + 79*scaleY/2 - 5);pop();}
   
-  // 3. 직접 입력 버튼 (동작 비활성화 상태)
+  // 3. 직접 입력 버튼
   let directBtnY = isThree ? 679*scaleY : 722*scaleY; // 3개면 679, 4개면 722
   detailInput.position(startX + 91*scaleX, startY + directBtnY);
+  if (detail_input_show >= 50){
   detailInput.show();
-
+}
   if (detailInput.value() != '') {
     userData.goalDetail = detailInput.value();
   }
@@ -784,7 +821,7 @@ function drawDetailSelect() {
   
   if (isValid) {
     let finishBtnY = directBtnY + 120*scaleY; // 입력창 아래에 배치
-    drawFinishBtn(633*scaleX, finishBtnY, 246*scaleX, 82, "선택 완료", btnColor, () => {
+    drawFinishBtn(633*scaleX, finishBtnY, 246*scaleX, 82, "선택 완료", color(btnColor), () => {
       // LLM 호출
       generateContent(userData)
       detailInput.hide();
@@ -792,6 +829,20 @@ function drawDetailSelect() {
       // if (typeof fetchSentencesFromLLM === 'function') {
       //   fetchSentencesFromLLM(userData.goalCategory, userData.goalDetail).then(data => { userData.llmResult = data; });
       // }
+      // floatingSticker_list 다음 화면에서 화면에 띄울 스티커 다섯개 뽑기
+      let already_theme = [];
+      let ypos = [120, 270, 400, 350, 450];
+      let xpos = [130, BASE_W/2 + 400, BASE_W/2 - 100, 200, BASE_W - 250];
+      for (i=0;i<5;i++){
+      let stickers_theme = Object.keys(customStickers);
+      let stiker_theme_int = int(random(stickers_theme.length))
+      while (already_theme.includes(stiker_theme_int)) {
+        stiker_theme_int = int(random(stickers_theme.length));
+      }
+      let stiker_theme_name = stickers_theme[stiker_theme_int];
+      let stiker_image_int = int(random(customStickers[stiker_theme_name]));
+      let stiker_info = {"image" : assets.stickers[stiker_theme_name][stiker_image_int],"x" : xpos[i], "y" : ypos[i], "w" : random(100,150), "xspeed" : 1}
+      floatingSticker_list.push(stiker_info)}
       changeScene(SCENE.LOAD_LLM);
     });
   }
@@ -799,9 +850,53 @@ function drawDetailSelect() {
 
 // [3] LLM 로딩
 function drawLLMLoading() {
-  textSize(50); fill(0); textAlign(CENTER, CENTER);
-  text("문장 생성 중...", BASE_W/2, 500*scaleY);
-  push(); translate(BASE_W/2, 600); rotate(frameCount*5); rect(0,0,50,50); pop();
+  // 스티커 둥둥 수정 중
+  for (let i=0; i< floatingSticker_list.length;i++) {
+    let infos = floatingSticker_list[i];
+    let floatY = sin(frameCount * 3 * (i+1)) * 10; 
+    image(infos.image, infos.x, infos.y + floatY, infos.w, infos.w)
+    if (floatingSticker_list[i].x >= BASE_W - floatingSticker_list[i].w/2) {
+      floatingSticker_list[i].xspeed = -1;
+    } else if (floatingSticker_list[i].x <= floatingSticker_list[i].w/2) {
+      floatingSticker_list[i].xspeed = 1;
+    } 
+
+    floatingSticker_list[i].x += floatingSticker_list[i].xspeed;
+
+  }
+
+
+  textAlign(CENTER, TOP); fill(0);
+  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
+  textSize(60);
+  text("당신에게 어울리는 문장을 찾고 있습니다.", BASE_W/2, 593 * scaleY);
+
+  if (assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light);
+  textSize(35);
+  text("잠시만 기다려주세요.", BASE_W/2, 751 * scaleY);
+
+  
+
+  // 로딩 애니메이션
+  let centerX = 652 * scaleX + (104 * scaleX); // 652 + 208/2
+  let centerY = 317 * scaleY + (104 * scaleY); // 317 + 208/2
+
+  push();
+  translate(centerX, centerY); 
+  for (let i = 0; i < 8; i++) {
+    push();
+    rotate(i * 45);    // 0도, 45도, 90도... 배치
+    translate(40, 0);  // 중심에서 40만큼 떨어진 곳
+    
+    let alphaStep = (int(frameCount / 5) + i) % 8; 
+    let alpha = map(alphaStep, 0, 7, 50, 255); // 투명도 변화
+
+    fill(160, alpha); 
+    noStroke();
+    rect(0, -6, 40, 12, 6); // 둥글고 긴 막대
+    pop();
+  }
+  pop();
 
 
   if (outLoop && !modelingLLM && modelMessage != null) {
@@ -840,42 +935,102 @@ function drawLLMLoading() {
 
 // [4] 문장 선택
 function drawSentenceSelect() {
-  textSize(60); fill(0); text("문장을 선택해주세요", BASE_W/2, 150*scaleY);
+  push();textSize(60); textAlign(CENTER, BOTTOM); fill(0); textFont(assets.fonts.hsyeolummulbit); text("당신을 위한 새해의 문장", BASE_W/2, 150*scaleY);
+  textSize(25); textAlign(CENTER, TOP); fill(0); textFont(assets.fonts.pretendard_light); text("이 중 하나의 문장을 선택해주세요.", BASE_W/2, 150*scaleY + 50);pop();
   // 더미 데이터 예외처리
   // list_ = userData.llmResult || [{"content": "흔들리지 않고 피는 꽃이 어디 있으랴", "book": "흔들리며 피는 꽃", "author": "도종환"},
   //     {"content": "내년에는 더 멋진 일들이 당신을 기다려요", "book": "2026 희망", "author": "AI"},
   //     {"content": "잠시 쉬어가도 괜찮아", "book": "위로의 말", "author": "관리자"}];
   if (slicingFor) {
-  list_ = userData.llmResult || [{"content": "흔들리지 않고 피는 꽃이 어디 있으랴", "book": "흔들리며 피는 꽃", "author": "도종환"},
-      {"content": "내년에는 더 멋진 일들이 당신을 기다려요", "book": "2026 희망", "author": "AI"},
+  list_ =  userData.llmResult ? structuredClone(userData.llmResult) : [{"content": "흔들리지 않고 피는 꽃이 어디 있으랴", "book": "흔들리며 피는 꽃", "author": "도종환"},
+      {"content": "새는 알에서 나오려고 투쟁한다. 태어나려는 자는 하나의 세계를 깨뜨려야 한다.", "book": "데미안", "author": "헤르만 헤세"},
       {"content": "잠시 쉬어가도 괜찮아", "book": "위로의 말", "author": "관리자"}];
+  list_result = userData.llmResult ? structuredClone(userData.llmResult) :  [{"content": "흔들리지 않고 피는 꽃이 어디 있으랴", "book": "흔들리며 피는 꽃", "author": "도종환"},
+      {"content": "새는 알에서 나오려고 투쟁한다. 태어나려는 자는 하나의 세계를 깨뜨려야 한다.", "book": "데미안", "author": "헤르만 헤세"},
+      {"content": "잠시 쉬어가도 괜찮아", "book": "위로의 말", "author": "관리자"}];
+  
   for (let i=0; i<3;i++) {
-    let orgin_ = list_[i]["content"];
-    let enter_ = int(orgin_.length / 20);
-    let new_ver = '';
-    if (enter_ >= 1)
-      {let oldt = 0;
-        let newt = 20;
-        while(newt<=orgin_.length) {
-          if ([',', '.',' '].includes(orgin_[newt])) {
-            new_ver += orgin_.substring(oldt, newt) + '\n';
-            oldt = newt;
-            newt = newt + 20;
-          } else {
-            newt += 1
-          }
-      }
-    new_ver += orgin_.substring(oldt, orgin_.length);
-    list_[i]["content"] = new_ver
+    let origin_sentence = list_[i]["content"]; let oldt = 0; let newt = 0
+    let orgin_ = [];
+    
+    while(newt<=origin_sentence.length) {
+      if (origin_sentence[newt] == '.' || origin_sentence[newt] == ',') {
+        orgin_.push(origin_sentence.substring(oldt,newt+1));
+        oldt = newt+1;
+        newt = newt+1;
+    } else {newt = newt+1}
     }
-    slicingFor = !slicingFor
-  }
-  console.log(list_)
-}
+    if (oldt != origin_sentence.length) {
+      orgin_.push(origin_sentence.substring(oldt,origin_sentence.length+1))
+    }
+    new_result = '';
 
-  drawCardBtn(350*scaleX, 550*scaleY, 400*scaleX, 300*scaleY, list_[0], () => selectSentence(list_[0]));
-  drawCardBtn(BASE_W/2, 550*scaleY, 400*scaleX, 300*scaleY, list_[1], () => selectSentence(list_[1]));
-  drawCardBtn(1162*scaleX, 550*scaleY, 400*scaleX, 300*scaleY, list_[2], () => selectSentence(list_[2]));
+    for (idx=0;idx<orgin_.length;idx++) {
+      if (idx != orgin_.length-1) { 
+        new_result += orgin_[idx] + '\n'
+      } else {new_result += orgin_[idx]}
+    }
+
+    list_result[i]["content"] = new_result;
+    console.log(new_result);
+
+    let new_list = [];
+    for (elements=0;elements<orgin_.length;elements++) {
+        let ot = 0;
+        let nt = 22;
+        let lookup = orgin_[elements];
+        while (nt < lookup.length && nt != 0 ) {
+          if (lookup[nt] == ' ') {
+          new_list.push(lookup.substring(ot, nt));
+            ot = nt +1;
+            nt = nt + 22;
+        }
+        else {nt = nt - 1}
+        }
+      new_list.push(orgin_[elements].substring(ot, lookup.length));
+      }
+    
+    // let enter_ = int(orgin_.length / 18);
+    // let new_ver = '';
+    // if (enter_ >= 1)
+    //   {let oldt = 0;
+    //     let newt = 18;
+    //     while(newt<=orgin_.length) {
+    //       if ([',', '.'].includes(orgin_[newt])) {
+    //         new_ver += orgin_.substring(oldt, newt+1) + '\n';
+    //         oldt = newt+1;
+    //         newt = newt + 18;
+    //       } 
+    //       else if ([' ','\n'].includes(orgin_[newt])) {
+    //         new_ver += orgin_.substring(oldt, newt) + '\n';
+    //         oldt = newt+1;
+    //         newt = newt + 18;
+    //       }
+    //       else {
+    //         newt -= 1
+    //       }
+    //   }
+    // new_ver += orgin_.substring(oldt, orgin_.length);
+    // list_[i]["content"] = new_ver
+    // }
+    let new_ver ='';
+
+    for (idx=0;idx<new_list.length;idx++) {
+      if (idx != new_list.length-1) { 
+        new_ver += new_list[idx] + '\n'
+      } else {new_ver += new_list[idx]}
+    }
+
+    list_[i]["content"] = new_ver }
+    slicingFor = !slicingFor
+    // console.log(list_result)
+    // console.log(list_)
+
+}
+  
+  drawCardBtn(350*scaleX, 550*scaleY, 400*scaleX, 300*scaleY, list_[0], () => selectSentence(list_result[0]));
+  drawCardBtn(BASE_W/2, 550*scaleY, 400*scaleX, 300*scaleY, list_[1], () => selectSentence(list_result[1]));
+  drawCardBtn(1162*scaleX, 550*scaleY, 400*scaleX, 300*scaleY, list_[2], () => selectSentence(list_result[2]));
 }
 
 // [5] 커스텀
@@ -888,91 +1043,124 @@ function drawSentenceSelect() {
 
 // [6] 스티커 생성 로딩
 function drawStickerLoading() {
-  textSize(50); fill(0); textAlign(CENTER, CENTER);
-  text("스티커 제작 중...", BASE_W/2, 500*scaleY);
+  // 로딩 애니메이션
+  let centerX = 652 * scaleX + (104 * scaleX); // 652 + 208/2
+  let centerY = 317 * scaleY + (104 * scaleY); // 317 + 208/2
+
+  push();
+  translate(centerX, centerY); 
+  for (let i = 0; i < 8; i++) {
+    push();
+    rotate(i * 45);    // 0도, 45도, 90도... 배치
+    translate(40, 0);  // 중심에서 40만큼 떨어진 곳
+    
+    let alphaStep = (int(frameCount / 5) + i) % 8; 
+    let alpha = map(alphaStep, 0, 7, 50, 255); // 투명도 변화
+
+    fill(160, alpha); 
+    noStroke();
+    rect(0, -6, 40, 12, 6); // 둥글고 긴 막대
+    pop();
+  }
+  pop();
+
+
+  textSize(50); fill(0); textAlign(CENTER, CENTER); textFont(assets.fonts.hsyeolummulbit);
+  text("어울리는 스티커를 제작중입니다.", BASE_W/2, 593*scaleY);
+  textSize(35); fill(0); textAlign(CENTER, CENTER); textFont(assets.fonts.pretendard_reg);
+  text("잠시만 기다려주세요.", BASE_W/2, 751*scaleY);
   if(frameCount - sceneStartFrame > 90) changeScene(SCENE.DECO); // 1.5초
 }
 
 // [7] 꾸미기 화면
+// 일단은 확정하시겠습니까 팝업 띄우는거 추가할 겸 만져봤어요. 문제 생기면 저 깨워주세요..!
 function drawDecoration() {
-  // assets.bg[customResponse.color]
-  // fill(userData.cardBgColor); rect(BASE_W/2, BASE_H_TALL/2, BASE_W, BASE_H_TALL);
-  textSize(60); fill(0); textAlign(CENTER, CENTER); textFont(assets.fonts.hsyeolummulbit);
-  text("원하는 대로 꾸며보세요!", BASE_W/2, 100*scaleY);
+  // 1. 배경 및 기본 프레임
+  textSize(60); fill(0); textAlign(CENTER, CENTER); 
+  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
+  textSize(55);
+  text("스티커를 드래그해서 원하는 대로 꾸며보세요!", BASE_W/2, 95*scaleY);
+  
   let frameY = scaleY*500;
-  drawImage2x_bg(assets.bg[customResponse.color], BASE_W/2, frameY);
-  drawImage2x(assets.ui.macFrame, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
+  if (customResponse && assets.bg[customResponse.color]) {
+      drawImage2x_bg(assets.bg[customResponse.color], BASE_W/2, frameY);
+      drawImage2x(assets.ui.macFrame, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
+  }
   drawImage4x(assets.ui.bgdots, BASE_W/2-100, frameY-scaleY*50);
-  textSize(17); textFont(assets.fonts.pretendard_bold); textAlign(CENTER, CENTER);
-  text(`${customResponse.name}님을 위한 2026년 시즌그리팅`, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
+
+  // 2. 타이틀 및 텍스트 정보
+  textSize(17); 
+  if(assets.fonts.pretendard_bold) textFont(assets.fonts.pretendard_bold);
+  textAlign(CENTER, CENTER);
+  if(customResponse.name) text(`${customResponse.name}님을 위한 2026년 시즌그리팅`, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
+
   if (pick_title_mood) {
     let moods = customResponse.mood;
-    if(moods.length == 1) {
-      title_mood = moods[0];
-    } else {
-      let random_title = int(random(0,moods.length));
-      title_mood = moods[random_title];
-    }
-    pick_title_mood = !pick_title_mood
+    if(moods.length == 1) { title_mood = moods[0]; } 
+    else { let random_title = int(random(0,moods.length)); title_mood = moods[random_title]; }
+    pick_title_mood = !pick_title_mood;
   }
+  
   let title_stk_load = customMoodinEng[title_mood];
-  push();
-  imageMode(CORNER);
-  image(assets.titles[title_stk_load], BASE_W/2 - scaleX*430, frameY-scaleY*290 + 40);
-  let content_font_loas = customFontinEng[customResponse.font[0]];
-  let contentColor;
-  if (customResponse.color[0] == '검정') {contentColor = 255} else {contentColor = 0};
-  textSize(25); fill(contentColor); textAlign(RIGHT, BOTTOM); textFont(assets.fonts[content_font_loas]);
-  text(userData.selectedSentence.content, BASE_W/2 + scaleX*assets.ui.macFrame.width/4 - scaleX*20, frameY+scaleY*150);
-  textSize(15); fill(contentColor); textAlign(RIGHT, TOP); textFont(assets.fonts.pretendard_light);
-  text(`- ${userData.selectedSentence.author} <${userData.selectedSentence.book}>`, BASE_W/2 + scaleX*assets.ui.macFrame.width/4 - scaleX*20, frameY+scaleY*170);
-  pop();
+  if(assets.titles[title_stk_load]) {
+      push(); imageMode(CORNER);
+      image(assets.titles[title_stk_load], BASE_W/2 - scaleX*430, frameY-scaleY*290 + 40);
+      
+      let content_font_loas = customFontinEng[customResponse.font[0]];
+      let contentColor = (customResponse.color[0] == '검정') ? 255 : 0;
+      
+      textSize(25); fill(contentColor); textAlign(RIGHT, BOTTOM); 
+      if(assets.fonts[content_font_loas]) textFont(assets.fonts[content_font_loas]);
+      text(userData.selectedSentence.content, BASE_W/2 + scaleX*assets.ui.macFrame.width/4 - scaleX*20, frameY+scaleY*150 + 20);
+      
+      textSize(15); fill(contentColor); textAlign(RIGHT, TOP); 
+      if(assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light);
+      text(`- ${userData.selectedSentence.author} <${userData.selectedSentence.book}>`, BASE_W/2 + scaleX*assets.ui.macFrame.width/4 - scaleX*20, frameY+scaleY*170 + 30);
+      pop();
+  }
 
+  // 3. 스티커 후보군 로직 (기존 유지)
   if (pick_stk_candidates) {
-    let moods = customResponse.mood;
-    let group_count = moods.length;
-    let a = int(16/group_count)
-    let now = 0;
-    for (let i =0; i<group_count-1;i++) {
-      let cuts = [];
-      let mood_name = customMoodinEng[moods[i]];
-      for (let t=0; t<a;t++) {
-        let num = int(random(0, customStickers[mood_name]));
-        while (cuts.includes(num)) {
-          num = int(random(0, customStickers[mood_name]));
-        };
-        cuts.push(num);
-        let find_stk = assets.stickers[mood_name][num]
-        let obj;
-        if (now < 4) {obj = {x: 60, y: scaleY*(250 + now*200), width: 80, height: scaleY*80, angle : 0} } 
-        else if (now <8) {obj = {x: 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0}}
-        else if (now < 12) { obj = {x: BASE_W - 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
-        else if (now < 16) { obj = {x: BASE_W - 60, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
-        let new_cand = {sticker_img : find_stk, info : obj};
-        candidates.push(new_cand);
-        now += 1
-      }
-    }
-    let cuts = [];
-    let mood_name = customMoodinEng[moods[group_count-1]];
-    let rest = 16 - (group_count-1)*a;
-    for (let t=0; t<rest;t++) {
-      let num = int(random(0, customStickers[mood_name]));
-      while (cuts.includes(num)) {
-        num = int(random(0, customStickers[mood_name]));
-      }
-      cuts.push(num);
-      let find_stk = assets.stickers[mood_name][num]
-      let obj;
-        if (now < 4) {obj = {x: 60, y: scaleY*(250 + now*200), width: 80, height: scaleY*80, angle : 0} } 
-        else if (now <8) {obj = {x: 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0}}
-        else if (now < 12) { obj = {x: BASE_W - 180, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
-        else if (now < 16) { obj = {x: BASE_W - 60, y: scaleY*(250 + (now%4)*200), width: 80, height: scaleY*80, angle : 0} }
-        let new_cand = {sticker_img : find_stk, info : obj};
-        candidates.push(new_cand);
-        now += 1
-    }
-    pick_stk_candidates = !pick_stk_candidates;
+     let moods = customResponse.mood;
+     let group_count = moods.length;
+     let a = int(20/group_count);
+     let now = 0;
+     for (let i =0; i<group_count-1;i++) {
+       let cuts = [];
+       let mood_name = customMoodinEng[moods[i]];
+       for (let t=0; t<a;t++) {
+         let num = int(random(0, customStickers[mood_name]));
+         while (cuts.includes(num)) { num = int(random(0, customStickers[mood_name])); };
+         cuts.push(num);
+         let find_stk = assets.stickers[mood_name][num];
+         let obj;
+         if (now < 5) {obj = {x: 60, y: scaleY*(200 + now*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} } 
+         else if (now <10) {obj = {x: 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0}}
+         else if (now < 15) { obj = {x: BASE_W - 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} }
+         else if (now < 20) { obj = {x: BASE_W - 60, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} }
+         let new_cand = {sticker_img : find_stk, info : obj};
+         candidates.push(new_cand);
+         now += 1;
+       }
+     }
+     let cuts = [];
+     let mood_name = customMoodinEng[moods[group_count-1]];
+     let rest = 20 - (group_count-1)*a;
+     for (let t=0; t<rest;t++) {
+       let num = int(random(0, customStickers[mood_name]));
+       while (cuts.includes(num)) { num = int(random(0, customStickers[mood_name])); }
+       cuts.push(num);
+       let find_stk = assets.stickers[mood_name][num];
+       let obj;
+       if (now < 5) {obj = {x: 60, y: scaleY*(200 + now*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} } 
+       else if (now <10) {obj = {x: 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0}}
+       else if (now < 15) { obj = {x: BASE_W - 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} }
+       else if (now < 20) { obj = {x: BASE_W - 60, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} }
+       let new_cand = {sticker_img : find_stk, info : obj};
+       candidates.push(new_cand);
+       now += 1;
+     }
+     pick_stk_candidates = !pick_stk_candidates;
   }
 
   if (customResponse.img != null) {
@@ -981,101 +1169,181 @@ function drawDecoration() {
     image(assets.ui.photoFrame, BASE_W/2 + assets.ui.macFrame.width/4 - 150, frameY-100, 279.39, 222.27);
   }
 
-  for (let i=0;i<16;i++) {
-    push();
-    let sticker_draw = candidates[i];
-    translate(sticker_draw.info.x, sticker_draw.info.y);
-    rotate(sticker_draw.info.angle);
-    image(sticker_draw.sticker_img, 0,0, sticker_draw.info.width, sticker_draw.info.height) 
-    pop();
+  // 4. 스티커 그리기
+  for (let i=0;i<20;i++) {
+    if(candidates[i]) {
+        push();
+        let sticker_draw = candidates[i];
+        translate(sticker_draw.info.x, sticker_draw.info.y);
+        rotate(sticker_draw.info.angle);
+        image(sticker_draw.sticker_img, 0,0, sticker_draw.info.width, sticker_draw.info.height) 
+        pop();
+        
+  //       let dx_out = mouseX - candidates[i].info.x;
+  //       let dy_out = mouseY - candidates[i].info.y;
+
+  //         // 기준 좌표계는 고정
+  //         let refAngle = candidates[i].info.dragging ? candidates[i].info.baseAngle : candidates[i].info.angle;
+  //         // let refAngle = stk.info.angle;
+  //         let localX = cos(-refAngle) * dx_out - sin(-refAngle) * dy_out;
+  //         let localY = sin(-refAngle) * dx_out + cos(-refAngle) * dy_out;
+  //         let mouseAngle = Math.atan2(localY, localX);
+          
+  //         // start drag 일단 선택하기
+  //         if (!candidates[i].info.dragging && mouseIsPressed) {
+  //           let hx = -candidates[i].info.width/2 - 10;
+  //           let hy =  candidates[i].info.height/2 + 10;
+
+  //         if ((localX - hx)**2 + (localY - hy)**2 < 400) {
+  //             candidates[i].info.dragging = true;
+  //             candidates[i].info.baseAngle = candidates[i].info.angle;
+  //             candidates[i].info.prevMouseAngle = mouseAngle;
+  //             candidates[i].info.accumulatedDelta = 0;
+  //   }
+  // }
+  //         // dragging + 회전
+  //         if (candidates[i].info.dragging && mouseIsPressed) {
+        
+  //         let delta = mouseAngle - candidates[i].info.prevMouseAngle;
+  //         if (delta >  Math.PI) {delta -= 2*Math.PI};
+  //         if (delta < -Math.PI) {delta += 2*Math.PI};
+
+  //         candidates[i].info.accumulatedDelta += delta;
+  //         candidates[i].info.prevMouseAngle = mouseAngle;
+  //         candidates[i].info.angle = candidates[i].info.baseAngle + candidates[i].info.accumulatedDelta;
+  //         // stk.info.angle = stk.info.baseAngle + delta;
+  //       }
+  //         // 마우스 뗴면 바로 false로 바꾸기
+  //         if (!mouseIsPressed) {candidates[i].info.dragging = false}
+    }
   }
 
-    if (choose_now != -1 && (candidates[choose_now].info.x != 180 || candidates[choose_now].info.x != 60 || candidates[choose_now].info.x != BASE_W - 180 || candidates[choose_now].info.x != BASE_W - 60)) {
+
+  // 5. 스티커 조작 UI (팝업 없을 때만 표시)
+  if (!showConfirmPopup && choose_now != -1 && candidates[choose_now]) {
       let stk = candidates[choose_now];
-      push();
-      translate(stk.info.x, stk.info.y);
-      rotate(stk.info.angle);
-      noFill();
-      stroke(220);
-      strokeWeight(2);
-      rectMode(CENTER);
-      rect(0,0, stk.info.width + 10, stk.info.height + 10);
+      // 캔버스 밖으로 나가거나 팔레트 영역에 있으면 조작 UI 안 띄우는 조건 등은 유지
+      if (stk.info.x != 180 && stk.info.x != 60 && stk.info.x != BASE_W - 180 && stk.info.x != BASE_W - 60) {
+          push();
+          translate(stk.info.x, stk.info.y);
+          rotate(stk.info.angle);
+          noFill(); stroke(220); strokeWeight(2); rectMode(CENTER);
+          rect(0,0, stk.info.width + 10, stk.info.height + 10);
+          
+          fill(255, 0, 0); noStroke();
+          let bx = 0 + stk.info.width / 2; let by = 0 - stk.info.height / 2;
+          circle(bx + 10, by - 10, 20); fill(255); textSize(10); text('X', bx + 10, by - 10);
+          
+          // fill(0, 0, 255);
+          // let rx = 0 - stk.info.width / 2; let ry = 0 + stk.info.height / 2;
+          // circle(rx - 10, ry + 10, 20); fill(255); textSize(10); text('↺', rx - 10, ry + 10);
+          
+          fill(0, 255, 0);
+          let sx = 0 + stk.info.width / 2; let sy = 0 + stk.info.height / 2;
+          circle(sx + 10, sy + 10, 20); fill("#"); textSize(10); text('↔', sx + 10, sy + 10);
 
-      // X 버튼 (오른쪽 상단)
-      fill(255, 0, 0);
-      noStroke();
-      let bx = 0 + stk.info.width / 2;
-      let by = 0 - stk.info.height / 2;
-      circle(bx + 10, by - 10, 20);
-      fill(255); textSize(10); text('X', bx + 10, by - 10);
+          let dx = mouseX - stk.info.x; let dy = mouseY -stk.info.y;
+          let rotatedX = cos(-stk.info.angle)*dx - sin(-stk.info.angle)*dy;
+          let rotatedY = sin(-stk.info.angle)*dx + cos(-stk.info.angle)*dy;
+          
+          let d_x = dist(rotatedX, rotatedY, bx + 10, by - 10);
+          if (mouseIsPressed && d_x <= 20) {
+             candidates[choose_now].info.angle = 0;
+             candidates[choose_now].info.width = 80;
+             candidates[choose_now].info.height = scaleY*80;
+             // 원래 위치 복귀 로직
+             if ( choose_now <5 ) {candidates[choose_now].info.x = 60; candidates[choose_now].info.y = scaleY*(200 + choose_now*130) }
+             else if (choose_now <10) {candidates[choose_now].info.x = 180; candidates[choose_now].info.y = scaleY*(200 + (choose_now%5)*130)}
+             else if (choose_now < 15) {candidates[choose_now].info.x = BASE_W - 180; candidates[choose_now].info.y = scaleY*(200 + (choose_now%5)*130)}
+             else if (choose_now < 20) {candidates[choose_now].info.x = BASE_W - 60; candidates[choose_now].info.y = scaleY*(200 + (choose_now%5)*130)}
+             choose_now = -1;
+          }
+          // let d_r = dist(rotatedX, rotatedY, rx-10, ry+10);
+          // if (mouseIsPressed && d_r <=20 ) { 
+            
+          // let lastx = - stk.info.width/2;
+          // let lasty = stk.info.height/2;
+          // let nowx = mouseX - stk.info.x
+          // let nowy = mouseY - stk.info.y
+          // // stk.info.angle = Math.atan2(lastx*nowy - lasty*nowx, lastx*nowx + lasty*nowy)
 
-      // 회전 버튼 (왼쪽 하단)
-      fill(0, 0, 255);
-      let rx = 0 - stk.info.width / 2;
-      let ry = 0 + stk.info.height / 2;
-      circle(rx - 10, ry + 10, 20);
-      fill(255); textSize(10); text('↺', rx - 10, ry + 10);
-
-      // 크기 조절 버튼 (오른쪽 하단)
-      fill(0, 255, 0);
-      let sx = 0 + stk.info.width / 2;
-      let sy = 0 + stk.info.height / 2;
-      circle(sx + 10, sy + 10, 20);
-      fill(255); textSize(10); text('↔', sx + 10, sy + 10);
-
-
-      // 클릭용 변수
-      let dx = mouseX - stk.info.x;
-      let dy = mouseY -stk.info.y;
-
-      let rotatedX = cos(-stk.info.angle)*dx - sin(-stk.info.angle)*dy;
-      let rotatedY = sin(-stk.info.angle)*dx + cos(-stk.info.angle)*dy;
-
-      let btnX_x = bx + 10;  // 버튼 중심 x (translate 기준)
-      let btnY_x = by - 10;  // 버튼 중심 y (translate 기준)
-
-      let btnX_r = rx-10
-      let btnY_r = ry+10;
-
-      let btnX_s = sx + 10;
-      let btnY_s = sy + 10;
-
-      let d_x = dist(rotatedX, rotatedY, btnX_x, btnY_x);
-      let d_r = dist(rotatedX, rotatedY, btnX_r, btnY_r);
-      let d_s = dist(rotatedX, rotatedY, btnX_s, btnY_s);
-      // if (mouseIsPressed && ((mouseX - stk.info.x - (bx + 10))**2 + (mouseY -stk.info.y - 50 - (by-10))**2) <=400 ) {
-      if (mouseIsPressed && d_x <= 20) {
-        candidates[choose_now].info.angle = 0;
-        candidates[choose_now].info.width = 80;
-        candidates[choose_now].info.height = scaleY*80;
-        if ( choose_now <4 ) {candidates[choose_now].info.x = 60; candidates[choose_now].info.y = scaleY*(250 + choose_now*200) }
-        else if (choose_now <8) {candidates[choose_now].info.x = 180; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
-        else if (choose_now < 12) {candidates[choose_now].info.x = BASE_W - 180; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
-        else if (choose_now < 16) {candidates[choose_now].info.x = BASE_W - 60; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
-      choose_now = -1;
-    }
-
-    if (mouseIsPressed && d_r <=20 ) {
-      candidates[choose_now].info.angle += PI/2;}
-
-    if (mouseIsPressed && d_s <=20) {
-      resize_index = choose_now;
-    }
-    pop();
+          // }
+          let d_s = dist(rotatedX, rotatedY, sx + 10, sy + 10);
+          if (mouseIsPressed && d_s <=20) { resize_index = choose_now;}
+          pop();
+        
+          
   }
-  
-    if (last_step) {
-      result = get(BASE_W/2-scaleX*assets.ui.macFrame.width/4, frameY - scaleY*assets.ui.macFrame.height/4 - scaleY*assets.bg[customResponse.color].height/4, scaleX*assets.ui.macFrame.width/2, scaleY*assets.bg[customResponse.color].height/2);
-      changeScene(SCENE.RESULT);
-    }
+  }
 
-    drawBtn(BASE_W/2, 880*scaleY, 300*scaleX, 80, "제작 완료", () => {
-    choose_now = -1;
-    last_step = true;
+  // 6. 결과 저장 및 이동
+  if (last_step) {
+      result = get(BASE_W/2-scaleX*assets.ui.macFrame.width/4, 
+                   frameY - scaleY*assets.ui.macFrame.height/4 - scaleY*assets.bg[customResponse.color].height/4, 
+                   scaleX*assets.ui.macFrame.width/2, 
+                   scaleY*assets.bg[customResponse.color].height/2);
+      changeScene(SCENE.RESULT);
+  }
+
+  // 7. [수정] 제작 완료 버튼 -> 팝업 트리거
+  let btnColor = FINISH_BTN_COLORS[userData.goalCategory] || '#FFFFFF';
+  drawFinishBtn(BASE_W/2 - 150*scaleX, 880*scaleY - 40, 300*scaleX, 80, "제작 완료", color(btnColor), () => {choose_now = -1;
+    showConfirmPopup = true;})
+  // drawSolidBtn(BASE_W/2 - 150*scaleX, 880*scaleY - 40, 300*scaleX, 80,"제작 완료", () => {
+  //   choose_now = -1;
+  //   showConfirmPopup = true; 
+  // }, 20);
+
+  // 8. [NEW] 확정 팝업
+  if (showConfirmPopup) {
+    let cx = BASE_W / 2;
+    let cy = 500 * scaleY;
+
+    push();
+    rectMode(CENTER);
+
+    // 그림자
+    drawingContext.shadowOffsetX = 10;
+    drawingContext.shadowOffsetY = 10;
+    drawingContext.shadowBlur = 4;
+    drawingContext.shadowColor = 'rgba(0, 0, 0, 0.25)';
+
+    // 박스
+    fill('#FF968F'); 
+    stroke(0); strokeWeight(1);
+    rect(cx, cy, 366 * scaleX, 210 * scaleY, 14);
+
+    // 그림자 해제
+    drawingContext.shadowOffsetX = 0;
+    drawingContext.shadowOffsetY = 0;
+    drawingContext.shadowBlur = 0;
+
+    // 질문 텍스트
+    fill(0); noStroke(); textAlign(CENTER, CENTER);
+    if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
+    textSize(28);
+    text("이대로 확정하시겠습니까?", cx, cy - 30 * scaleY);
+
+    // 버튼
+    let btnW = 100 * scaleX;
+    let btnH = 60 * scaleY;
+    let btnY = cy + 40 * scaleY;
+    
+    // 예 버튼
+    let yesX = cx - 70 * scaleX; 
+    drawPopupBtn(yesX, btnY, btnW, btnH, "예", () => {
+      showConfirmPopup = false;
+      last_step = true;
     });
 
+    // 아니오 버튼
+    let noX = cx + 70 * scaleX;
+    drawPopupBtn(noX, btnY, btnW, btnH, "아니오", () => {
+      showConfirmPopup = false;
+    });
 
-    
+    pop();
+  }
 }
 
 
@@ -1141,7 +1409,7 @@ function setGoal(cat, theme, label, slogan) {
   changeScene(SCENE.DETAIL);
 }
 
-function selectSentence(txt) { userData.selectedSentence = txt; changeScene(SCENE.CUSTOM); slicingFor = !slicingFor}
+function selectSentence(txt) { userData.selectedSentence = txt; changeScene(SCENE.CUSTOM);}
 
 // [UI] 그림자 효과 스티커
 function drawStickerWithShadow(img, x, y, w, h, angle=0) {
@@ -1165,7 +1433,11 @@ function drawRoughEllipse(x, y, w, h, bgCol, isSelected, label, onClick) {
       window.isClicking = true; onClick(); setTimeout(() => window.isClicking = false, 300);
     }
   }
-  push(); translate(x, y); stroke(0); strokeWeight(isSelected ? 4 : 2); fill(bgCol);
+  push(); translate(x, y); stroke(0); strokeWeight(isSelected ? 4 : 2); 
+  
+  // 수정: 선택되면 배경 검은색, 아니면 원래 색
+  fill(isSelected ? 0: bgCol);
+
   beginShape();
   for (let a = 0; a < 360; a += 5) { 
     let angle = a; let offset = map(noise(a * 0.1, frameCount * 0.01), 0, 1, -2, 2); 
@@ -1174,7 +1446,10 @@ function drawRoughEllipse(x, y, w, h, bgCol, isSelected, label, onClick) {
   }
   endShape(CLOSE);
   if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
-  textAlign(CENTER, CENTER); textSize(35); fill(0); noStroke(); text(label, 0, 0); pop();
+  textAlign(CENTER, CENTER); textSize(35); 
+  // 수정: 선택되면 글씨 흰색, 아니면 검은색
+  fill(isSelected ? 255: 0); 
+  noStroke(); text(label, 0, 0); pop();
 }
 
 // [UI] 타원 버튼 (1단계)
@@ -1191,7 +1466,11 @@ function drawGoalEllipse(x, y, w, h, label, subLabel, bgCol, themeKey, goalKey) 
       setTimeout(() => window.isClicking = false, 300);
     }
   }
-  push(); translate(x, y); stroke(borderCol); strokeWeight(borderW); fill(bgCol);
+  push(); translate(x, y); stroke(borderCol); strokeWeight(borderW); 
+  
+  // 수정: 호버 시 배경 검은색, 아니면 원래 테마색
+  fill(isHover ? 0 : bgCol);
+
   beginShape();
   for (let a = 0; a < 360; a += 5) {
     let offset = map(noise(a * 0.1 + 100), 0, 1, -3, 3);
@@ -1199,7 +1478,10 @@ function drawGoalEllipse(x, y, w, h, label, subLabel, bgCol, themeKey, goalKey) 
     vertex(rX * cos(a), rY * sin(a));
   }
   endShape(CLOSE);
-  fill(0); noStroke(); textAlign(CENTER, CENTER);
+
+  // 수정: 호버 시 글씨 흰색, 아니면 검은색
+  fill(isHover ? 255 : 0); 
+  noStroke(); textAlign(CENTER, CENTER);
   if(assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(35); text(`[${label}]`, 0, -30); 
   if(assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light);
@@ -1255,29 +1537,46 @@ function drawFinishBtn(x, y, w, h, label, bgCol, onClick) {
   let mx = (mouseX - (width - BASE_W * S) / 2) / S;
   let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
   let isHover = (mx > x && mx < x+w && my > y && my < y+h);
+  push();
   if (isHover) {
     cursor(HAND);
+    translate(x + w / 2, y + h / 2);
+    scale(1.05);
+    translate(-(x + w / 2), -(y + h / 2));
+    stroke(0);
+    strokeWeight(3);
+    fill(lerpColor(bgCol, color(0), 0.15));
     if (mouseIsPressed && !window.isClicking) {
       window.isClicking = true; onClick(); setTimeout(() => window.isClicking = false, 300);
     }
-  }
-  push(); rectMode(CORNER); stroke(0); strokeWeight(2); fill(bgCol);
+  }   else {stroke(0); strokeWeight(2); fill(bgCol)};
+  rectMode(CORNER); stroke(0); strokeWeight(2);
   rect(x, y, w, h, 20); 
   if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(35); fill(0); noStroke(); textAlign(CENTER, CENTER);
   text(label, x + w/2, y + h/2); pop();
 }
 
+
+
 function drawSolidBtn(x, y, w, h, label, onClick, radius=0) {
   let mx = (mouseX - (width - BASE_W * S) / 2) / S;
   let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
+  push();
   if (mx > x && mx < x+w && my > y && my < y+h) {
     cursor(HAND);
+    translate(x + w / 2, y + h / 2);
+    scale(1.05);
+    translate(-(x + w / 2), -(y + h / 2));
+    stroke(0);
+    strokeWeight(3);
+    fill('#33C565');
     if (mouseIsPressed && !window.isClicking) {
       window.isClicking = true; onClick(); setTimeout(() => window.isClicking = false, 300);
     }
   }
-  push(); rectMode(CORNER); stroke(0); strokeWeight(2); fill("#43E67C"); 
+  else {stroke(0); strokeWeight(2); fill("#43E67C")};
+  rectMode(CORNER);
   rect(x, y, w, h, radius); 
   if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(35); fill(0); noStroke(); textAlign(CENTER, CENTER); text(label, x + w/2, y + h/2); pop();
@@ -1307,12 +1606,39 @@ function drawBtn(x, y, w, h, label, onClick) {
   drawLongBtn(x, y, w, h, label, onClick);
 }
 
+// [추가] 확정 팝업 전용 버튼 그리기 함수
+function drawPopupBtn(x, y, w, h, label, onClick) {
+  let mx = (mouseX - (width - BASE_W * S) / 2) / S;
+  let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
+  let isHover = (mx > x - w/2 && mx < x + w/2 && my > y - h/2 && my < y + h/2);
+  
+  fill('#FFF8F6'); 
+  stroke(0); strokeWeight(1);
+  
+  // 호버 시 커서 변경 및 클릭 처리
+  if (isHover) {
+    cursor(HAND);
+    if (mouseIsPressed && !window.isClicking) {
+      window.isClicking = true; 
+      onClick(); 
+      setTimeout(() => window.isClicking = false, 300);
+    }
+  }
+  rect(x, y, w, h, 6); 
+  
+  fill(0); noStroke(); textAlign(CENTER, CENTER);
+  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
+  textSize(24);
+  text(label, x, y);
+}
+
 function mousePressed() {
 
   lastInteractionFrame = frameCount; // [추가]
 
   if (currentState == SCENE.DECO) {
-    for (let idx = 0; idx<16;idx++) { 
+    if (showConfirmPopup) return; // [추가]
+    for (let idx = 0; idx<20;idx++) { 
       let checking_stk = candidates[idx];
       let x = checking_stk.info.x;
       let y = checking_stk.info.y;
@@ -1343,23 +1669,32 @@ function mouseDragged() {
     candidates[drag_now].info.x = mouseX;
     candidates[drag_now].info.y = mouseY;
   }
-
+  // resize 방법
   if (currentState == SCENE.DECO && resize_index != -1) {
     drag_now = -1;
     let stk = candidates[resize_index];
-    // stk.info.width = max(20, (-mouseX + stk.info.x)); // 최소 크기 20
-    // stk.info.height = max(20, (mouseY -50 - stk.info.y));
     let dx = mouseX - stk.info.x;
-    // let dy = mouseY - stk.info.y;
+    let dy = mouseY - stk.info.y;
 
-    // 회전 역변환
-    let rotatedX = cos(-stk.info.angle)*dx - sin(-stk.info.angle)*dx;
-    let rotatedY = sin(-stk.info.angle)*dx + cos(-stk.info.angle)*dx;
+    let localX =  cos(stk.info.angle) * dx + sin(stk.info.angle) * dy;
+    let localY = -sin(stk.info.angle) * dx + cos(stk.info.angle) * dy;
 
-    // 최소 크기 적용
-    stk.info.width = max(20, abs(rotatedX) * 2);
-    stk.info.height = max(20, abs(rotatedY) * 2);
+    let ax = Math.abs(localX);
+    let ay = Math.abs(localY);
+    let new_rad;
+
+    if (ax>ay) {
+      new_rad = ax * 2;
+    } else {new_rad = ay * 2}
+
+    stk.info.width = max(1, new_rad);
+    stk.info.height = max(1, new_rad);
+
   }
+
+  
+  
+
 }
 
 function mouseReleased() {
@@ -1382,10 +1717,10 @@ function mouseReleased() {
     stk.info.width = 80;
     stk.info.height = scaleY*80;
     stk.info.angle = 0;
-    if ( choose_now <4 ) {candidates[choose_now].info.x = 60; candidates[choose_now].info.y = scaleY*(250 + choose_now*200) }
-    else if (choose_now <8) {candidates[choose_now].info.x = 180; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
-    else if (choose_now < 12) {candidates[choose_now].info.x = BASE_W - 180; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
-    else if (choose_now < 16) {candidates[choose_now].info.x = BASE_W - 60; candidates[choose_now].info.y = scaleY*(250 + (choose_now%4)*200)}
+    if ( choose_now <5 ) {candidates[choose_now].info.x = 60; candidates[choose_now].info.y = scaleY*(200 + choose_now*130) }
+    else if (choose_now <10) {candidates[choose_now].info.x = 180; candidates[choose_now].info.y = scaleY*(200 + (choose_now%5)*130)}
+    else if (choose_now < 15) {candidates[choose_now].info.x = BASE_W - 180; candidates[choose_now].info.y = scaleY*(200 + (choose_now%5)*130)}
+    else if (choose_now < 20) {candidates[choose_now].info.x = BASE_W - 60; candidates[choose_now].info.y = scaleY*(200 + (choose_now%5)*130)}
   }
 }
   drag_now = -1;
@@ -1398,7 +1733,7 @@ function mouseReleased() {
 
 function mouseClicked() {
   if (currentState == SCENE.DECO) {
-    for (let idx = 0; idx<16;idx++) { 
+    for (let idx = 0; idx<20;idx++) { 
       let checking_stk = candidates[idx];
       let x = checking_stk.info.x;
       let y = checking_stk.info.y;
@@ -1414,46 +1749,55 @@ function mouseClicked() {
 
 
   }
+
+// [추가] 마우스 움직일 때도 타이머 리셋
+function mouseMoved() {
+  lastInteractionFrame = frameCount;
+}
   
 function resetService() {
+  // 1. 질문 영역(DOM) 초기화
   const questionArea = select('#questionArea');
   if (questionArea) {            
     questionArea.html("");
     questionArea.style('display', 'none');
     document.body.style.overflowY = "hidden";
   }
-  // changeState(0);
-  // myStickers = [];
-  // confettis = []; 
-  userData = {
-  keywords2025: [],     // 0-2에서 선택한 회고 키워드 배열
-  appTheme: "green",    // 1단계에서 결정된 앱 테마 (green, blue, red, yellow, purple)
-  goalCategory: "",     // 목표 카테고리 코드 (예: 'career')
-  goalLabel: "",        // 목표 한글 명칭 (예: '커리어')
-  goalSlogan: "",       // 목표 슬로건 
-  goalDetail: "",       // 2단계 세부 목표 텍스트
-  isDirectInput: false, // 2단계 직접 입력 모드 여부 (현재 비활성화됨)
-  //llmResult: null,      // LLM API가 반환한 문장 리스트
-  selectedSentence: {"content" : "백사헌은 개쓰레기 같은 \n 하루를 보낸 참이었다.", "author" : "백덕수", "book" : "괴담에 떨어져도 출근을 해야 하는구나"}, // 4단계에서 최종 선택한 문장
-  //userName: "",         // 5단계 입력 이름
-  //moods: [],            // 5단계 선택 무드 태그
-  cardBgColor: "#FFFFFF", // 결과 카드 배경색
-  //font: "Pretendard",   // 폰트 설정
-  //userPhoto: null,      // (확장용) 사용자 사진
-};
-  // selectedSentence = "";
-  result = null; 
-  // userSelections = { category: "", goal: "" }; 
-  // lastInputTime = millis();
-  resetCustomInputs()
 
+  // [추가] QR 팝업창 자동 닫기 및 내용 비우기
+  const qrContainer = document.getElementById("qrcode");
+  if (qrContainer) {
+    qrContainer.style.display = 'none';
+    qrContainer.innerHTML = ""; 
+  }
+
+  // 2. 사용자 데이터 초기화 < 혹시 문제 생기면 고쳐야 함!
+  userData = {
+    keywords2025: [],     
+    appTheme: "green",    
+    goalCategory: "",     
+    goalLabel: "",        
+    goalSlogan: "",       
+    goalDetail: "",       
+    isDirectInput: false, 
+    selectedSentence: {"content" : "백사헌은 개쓰레기 같은 \n 하루를 보낸 참이었다.", "author" : "백덕수", "book" : "괴담에 떨어져도 출근을 해야 하는구나"}, 
+    cardBgColor: "#FFFFFF", 
+  };
+  detail_input_show = 0;
+  result = null; 
+  resetCustomInputs(); // custom.js의 입력창 초기화 호출
+
+  // 3. 카메라 및 기타 상태 초기화
   cameraOn = true;
   cameraImg = null;
   howmanyCap = 0;
-  cameraButton.html(`📷 눌러서 사진 촬영`)
-  cameraButton.style("background-image", "none");
-  cameraButton.style("background-color", "#ffffff");
-  cameraButton.style("font-size", "22px");
+  
+  if (cameraButton) {
+    cameraButton.html(`📷 눌러서 사진 촬영`);
+    cameraButton.style("background-image", "none");
+    cameraButton.style("background-color", "#ffffff");
+    cameraButton.style("font-size", "22px");
+  }
 
   modelMessage = null;
   outLoop = true;
@@ -1466,6 +1810,9 @@ function resetService() {
 
   slicingFor = true;
   last_step = false;
+
+  // [추가] 확정 팝업 상태 초기화
+  showConfirmPopup = false;
 }
 
 
@@ -1473,11 +1820,15 @@ function goBack() {
   if (currentState ==  1) {changeScene(SCENE.REFLECTION)};
   if (currentState == 2) {changeScene(SCENE.GOAL);
     userData.goalDetail = '';
+    detail_input_show = 0;
   };
   if (currentState ==  4) {changeScene(SCENE.DETAIL);
     modelMessage = null;
     outLoop = true;
-    isDataLoaded = false;};
+    isDataLoaded = false;
+    floatingSticker_list = [];
+    detail_input_show = 0;
+  };
   if (currentState ==  5) {
     resetCustomInputs();
     cameraImg = null;
@@ -1504,17 +1855,18 @@ function goBack() {
   };
 }
 
-// [추가] 타임아웃 체크 및 경고창 표시
+// [추가][수정] 타임아웃 체크 및 경고창 표시
 function checkInactivity() {
   let elapsed = frameCount - lastInteractionFrame;
 
-  // 1. 35초(2100프레임) 초과 시 -> 리셋
+  // 1. 40초 초과 시 -> 리셋
   if (elapsed > RESET_FRAMES) {
-    // 초기화 < 문제 발생?
     resetService();
-    
     changeScene(SCENE.INTRO);
     lastInteractionFrame = frameCount; // 타이머 재설정
+
+    // 팝업 숨기기
+    if (timeoutPopupDiv) timeoutPopupDiv.style('display', 'none');
     return;
   }
 
@@ -1522,42 +1874,51 @@ function checkInactivity() {
   if (elapsed > TIMEOUT_FRAMES) {
     let remainingSeconds = Math.ceil((RESET_FRAMES - elapsed) / 60);
     drawTimeoutPopup(remainingSeconds);
+  } else {
+    // 경고 시간이 아니면 팝업 숨김
+    if (timeoutPopupDiv) timeoutPopupDiv.style('display', 'none');
   }
 }
 
-// [추가] 경고 팝업 그리기 (화면 중앙)
+// [함수 교체] drawTimeoutPopup (HTML DOM 버전) < HTML이지만 그냥 편한거 쓰기로 할까요...?
 function drawTimeoutPopup(sec) {
-  push();
-  // 화면 전체를 덮어야 하므로 원본 좌표계 무시하고 윈도우 기준 그리기
-  resetMatrix(); 
-  
-  // 배경 딤(Dim) 처리
-  fill(0, 150); 
-  noStroke();
-  rectMode(CORNER);
-  rect(0, 0, windowWidth, windowHeight);
+  // DOM 요소가 없으면 생성 (최초 1회)
+  if (!timeoutPopupDiv) {
+    timeoutPopupDiv = createDiv('');
+    timeoutPopupDiv.id('timeout-popup');
+    
+    // 스타일 설정 (QR 팝업(9999)보다 높은 10000 설정)
+    timeoutPopupDiv.style('position', 'fixed');
+    timeoutPopupDiv.style('top', '0');
+    timeoutPopupDiv.style('left', '0');
+    timeoutPopupDiv.style('width', '100vw');
+    timeoutPopupDiv.style('height', '100vh');
+    timeoutPopupDiv.style('background-color', 'rgba(0, 0, 0, 0.6)'); // 배경 딤 처리
+    timeoutPopupDiv.style('z-index', '10000'); // 최상위 레벨
+    timeoutPopupDiv.style('display', 'flex');
+    timeoutPopupDiv.style('justify-content', 'center');
+    timeoutPopupDiv.style('align-items', 'center');
+    timeoutPopupDiv.style('flex-direction', 'column');
+  }
 
-  // 팝업 박스
-  rectMode(CENTER);
-  fill(255); 
-  stroke(0); strokeWeight(2);
-  rect(windowWidth/2, windowHeight/2, 500, 300, 20);
-
-  // 텍스트
-  textAlign(CENTER, CENTER);
-  fill(0); noStroke();
+  // 내용 업데이트
+  // 스타일은 인라인이나 클래스로 더 예쁘게 꾸밀 수 있습니다.
+  timeoutPopupDiv.html(`
+    <div style="
+      background: white; 
+      padding: 40px; 
+      border-radius: 20px; 
+      text-align: center; 
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      border: 2px solid black;
+      min-width: 400px;
+    ">
+      <h2 style="margin: 0 0 10px 0; font-size: 30px; font-family: 'HS여름물빛', sans-serif;">아직 꾸미고 계신가요?</h2>
+      <p style="margin: 0 0 20px 0; font-size: 18px; color: #666; font-family: 'Pretendard', sans-serif;">마우스를 움직이면 계속할 수 있어요.</p>
+      <div style="font-size: 60px; font-weight: bold; color: #FF5252; font-family: 'Pretendard', sans-serif;">${sec}</div>
+    </div>
+  `);
   
-  // 폰트가 로드되어 있다면 적용
-  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
-  textSize(40);
-  text("아직 꾸미고 계신가요?", windowWidth/2, windowHeight/2 - 40);
-  
-  if (assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light);
-  textSize(20);
-  text("마우스를 움직이면 계속할 수 있어요.", windowWidth/2, windowHeight/2 + 20);
-
-  // 카운트다운 숫자
-  textSize(60); fill('#FF5252');
-  text(sec, windowWidth/2, windowHeight/2 + 100);
-  pop();
+  // 화면에 표시
+  timeoutPopupDiv.style('display', 'flex');
 }
