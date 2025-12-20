@@ -7,7 +7,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>2026 Season's Greetings</title>
+    <link rel="icon" type="image/png" href="/clover.png">
     <style>
+      /* 버튼에 직접 폰트 적용하기 위해 불러옴 */
     @font-face {
     font-family: "노트 세리프 KR";
     src: url("./data/fonts/NotoSerifKR-VariableFont_wght.ttf") format("truetype");}
@@ -34,7 +36,7 @@
         padding: 0;
         background-color: #eeeeee; /* 캔버스 바깥 배경 (연회색) */
 
-        /* 일단 화면 정중앙 배치 */
+        /* 화면 정중앙 배치 */
         display: flex;
         justify-content: center;
         align-items: flex-start; /* 세로 스크롤을 위해 상단 정렬 */
@@ -76,8 +78,8 @@
     <div id="qrcode" style="display:none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 9999; padding: 20px; background: white; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.5);"></div>
     <script src="backend.js"></script>
     <script src="sketch.js"></script>
-    <script src="userDeco.js"></script>
-    <script src="custom.js"></script>
+    <script src="userCustom.js"></script>
+    <script src="functions.js"></script>
     <script src="apikey.js"></script>
   </body>
 </html>

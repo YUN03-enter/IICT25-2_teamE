@@ -1,31 +1,19 @@
-// const { TurnCompleteReason } = require("@google/genai");
+/*
+ * sketch.js
+ * - 기본 설정 (config)
+ * - 전역 변수 (state)
+ * - 데이터 상수 (data)
+ * - preload()
+ * - setup()
+ * - draw()
+ * - 각 씬별 화면 그리기 함수
+ * - 마우스 이벤트 제어
+ */
 
-// sticker 변수
-let customStickers = {active : 10, clean : 10, cute : 16, dreamlike : 24, fairytale : 14, lovely : 12, modish : 10, quirky : 10,refined : 10, vintage : 18}
-let pick_title_mood = true;
-let title_mood;
-let pick_stk_candidates = true;
-let candidates = [];
-let drag_now = -1;
-let choose_now = -1;
-let resize_index = -1;
-let rotate_index = -1;
-let rotateOffset;
-let result;
-let last_step = false;
-let showConfirmPopup = false;
-let detail_input_show = 0
-let scaleX, scaleY;
 // ==========================================
-// 1. 설정 및 상태 상수 (Config & Globals)
-// - 변하지 않는 고정 값들과 화면 순서를 정의합니다.
+// 1. 기본 설정 (Config)
 // ==========================================
 let startX, startY;
-let outLoop = true;
-let isDataLoaded = false; 
-let list_;
-let slicingFor = true;
-let floatingSticker_list = []
 
 const SCENE = {
   INTRO: 0,           // 0. 메인 인트로 (시작 버튼 대기)
@@ -49,19 +37,19 @@ const SCENE = {
 let BASE_W = 1512;
 let BASE_H_DEFAULT = 982; // 기본 화면 높이
 const BASE_H_TALL = 1701;   // 꾸미기 화면(7번)용 긴 높이 (스크롤 필요) -> 필요 없음
+let scaleX, scaleY; // Figma와 다른 화면의 비율을 맞추기 위한 용도
 
 // ==========================================
 // 2. 전역 변수 (State Variables)
-// - 앱의 현재 상태를 관리하는 변수들입니다.
+// - 현재 상태를 관리하는 변수들입니다.
 // ==========================================
 
-// SCENE.INTRO로 바꾸기
 let currentState = SCENE.INTRO; // 현재 씬 상태
 
 let S = 1;                      // 화면 스케일 비율 (Window Width / 1512)
 let sceneStartFrame = 0;        // 장면 전환 시점의 프레임 (타이머 계산용)
 
-// [추가] 타임아웃용 변수
+// 타임아웃용 변수
 let lastInteractionFrame = 0; 
 const TIMEOUT_FRAMES = 1800; // 30초=1800프레임
 const WARNING_DURATION = 600; // [수정] 경고 시간 10초 (60 * 10)
@@ -79,14 +67,10 @@ let userData = {
   goalLabel: "",        // 목표 한글 명칭 (예: '커리어')
   goalSlogan: "",       // 목표 슬로건 
   goalDetail: "",       // 2단계 세부 목표 텍스트
-  isDirectInput: false, // 2단계 직접 입력 모드 여부 (현재 비활성화됨)
-  //llmResult: null,      // LLM API가 반환한 문장 리스트
-  selectedSentence: {"content" : "백사헌은 개쓰레기 같은 \n 하루를 보낸 참이었다.", "author" : "백덕수", "book" : "괴담에 떨어져도 출근을 해야 하는구나"}, // 4단계에서 최종 선택한 문장
-  //userName: "",         // 5단계 입력 이름
-  //moods: [],            // 5단계 선택 무드 태그
+  isDirectInput: false, // 원래 직접 입력하는 목표를 담으려고 하였으나, 현재 직접 입력하는 텍스트도 선택하는 것과 같은 위치에 담기게 구성됨. 
+                        // 따라서 필요없지만 미리 구성된 로직에서 조건으로 활용하기에 꼬임 방지를 위해 둠.
+  selectedSentence: {"content" : "안녕하세요. \n 반갑습니다.", "author" : "정문기입", "book" : "정보문화기술입문"}, // 4단계에서 최종 선택한 문장
   cardBgColor: "#FFFFFF", // 결과 카드 배경색
-  //font: "Pretendard",   // 폰트 설정
-  //userPhoto: null,      // (확장용) 사용자 사진
 };
 
 // [에셋 저장소]
@@ -99,10 +83,35 @@ let assets = {
 };
 
 // [DOM 요소] - p5 캔버스 위에 띄우는 HTML 입력창
-let nameInput;
-let detailInput;
+let nameInput; // custom 화면 이름 입력용
+let detailInput; // 세부 목표 선택시 직접 입력용
+
+// [7]화면에서 스티커를 불러올 때 + 조작할 때 필요한 변수
+let customStickers = {active : 10, clean : 10, cute : 16, dreamlike : 24, fairytale : 14, lovely : 12, modish : 10, quirky : 10,refined : 10, vintage : 18}
+let pick_title_mood = true; // 처음 deco화면으로 넘어갈 때만 스티커를 추출하기 위한 변수
+let title_mood;
+let pick_stk_candidates = true; // 처음 deco화면으로 넘어갈 때만 스티커를 추출하기 위한 변수
+let candidates = []; // 20개 뽑아주는 스티커 담는 용도
+let drag_now = -1; // 지금 드래그하는 스티커
+let choose_now = -1; // 지금 고른 스티커
+let resize_index = -1; // 지금 크기를 변경하는 스티커
+let result; // 최종 결과물 저장
+let last_step = false; // 최종 결과물 저장 제어용
+let showConfirmPopup = false; // 최종 결과물 저장 확인 팝업 제어용
+
+// [2]화면 직접 입력 버튼 지연 제어용
+let detail_input_show = 0 
+
+// [3] LLM 결과 받을 때 제어용
+let outLoop = true;
+let isDataLoaded = false; 
+let list_;
+let slicingFor = true; // true이면 LLM 에서 받은 문장을 보기 좋게 슬라이싱함.
+let floatingSticker_list = [] // LLM 대기 화면에서 띄워줄 스티커를 랜덤으로 담는 object
+
+
 // ==========================================
-// 3. 데이터 상수 (Constants)
+// 3. 데이터 상수 (Data)
 // ==========================================
 
 // 2025 회고 키워드 목록
@@ -173,11 +182,11 @@ const FINISH_BTN_COLORS = {
 };
 
 // ==========================================
-// 4. Preload (에셋 로드 함수)
-// - 이미지를 메모리에 미리 올립니다.
+// 4. Preload (에셋 로드)
+// - 이미지 올리기.
 // ==========================================
 function preload() {
-  // [UI 이미지 로드]
+  // [UI 이미지 로드] - 사용자 선택 이전 띄우는 이미지들 고정
   assets.ui.box = loadImage('data/ui/intro_box.png'); 
   assets.ui.balloonRed = loadImage('data/ui/intro_balloon_red.png');
   assets.ui.balloonGreen = loadImage('data/ui/intro_balloon_green.png');
@@ -199,7 +208,7 @@ function preload() {
   assets.titles.refined = loadImage('data/titles/title_refined.svg'); 
   assets.titles.active = loadImage('data/titles/title_active.svg'); 
 
-  // [스티커 이미지 로드] - inflow 폴더 사용
+  // [스티커 이미지 로드] - inflow 폴더 사용, 사용자 선택 이전 각 목표 화면에서 띄울 이미지들
   const stickerFiles = [
     'butterfly_default_2.png', 'butterfly_default_4.png',
     'buttons_1.png', 'buttons_2.png', 'buttons_3.png', 'buttons_4.png', 'buttons_5.png', 'buttons_6.png', 'buttons_8.png',
@@ -223,6 +232,9 @@ function preload() {
     );
   });
 
+  // [테마별 스티커 로드]
+  // 스티커 이름을 하나하나 통제하기 어렵기에, 스티커 이미지의 이름은 숫자로 지정.
+  // 각 테마에 맞는 스티커 개수를 저장한 customStickers를 이용해 번호대로 불러와 assests에 저장.
   let stickers_theme = Object.keys(customStickers);
   for (let i of stickers_theme) {
     let count_stk = customStickers[i];
@@ -235,14 +247,16 @@ function preload() {
         assets.stickers[i][t] = loadImage(stk_each_path);
     }
   }
-
+  
+  // [색상별 배경 로드] - deco에서 필요한 각 배경 사진도 마찬가지
   for (let i of customColor) {
     let bg_name = i;
     let bg_img_path = `data/bg/${bg_name}.png`;
     assets.bg[bg_name] = loadImage(bg_img_path);
   };
 
-  console.log(assets.stickers)
+  console.log(assets.stickers) // 잘 로드했는지 확인용. 따로 에러 처리 없음.
+
   // [폰트 로드] - 에러 발생 시 콘솔에 경고만 출력하고 진행
   try {
     assets.fonts.pretendard_bold = loadFont("data/fonts/Pretendard-Bold.otf");
@@ -263,9 +277,9 @@ function preload() {
 }
 
 // ==========================================
-// 5. Setup (초기 설정 함수)
-// - 캔버스 생성 및 DOM 요소를 배치합니다.
-
+// 5. Setup
+// - 캔버스 생성, DOM 요소 배치
+// ==========================================
 
 let customQuestions = ['1. 당신의 이름을 입력해주세요.', 
   '2. 어떤 무드를 선호하시나요? (2개 또는 3개를 선택해주세요.)', 
@@ -284,71 +298,65 @@ let customMoodinEng = {
 let customFontinEng = {
   '노트 세리프 KR' : "notoserifkr", '가비아 흘돋' : "gabiaHD",'DOS 고딕' : "dosgothic", 'HS여름물빛' : "hsyeolummulbit",'프리텐다드' : "pretendard_reg"}
 
-let customMoodbuttons = [];
-let customColorbuttons = [];
-let customFontbuttons = [];
-let customColor = ['빨강', '주황', '노랑', '분홍', '회색', '초록' , '파랑', '보라', '검정', '흰색'];
-let customFont = ['노트 세리프 KR', '가비아 흘돋','DOS 고딕', 'HS여름물빛','프리텐다드']
-// 바꿔라 todo
-let customResponse = {color : ['검정'] , font : ['DOS 고딕'], img : null, mood : ['깔끔한', '몽환적인', '멋있는'] , name : "이름임"};
-let cameraButton;
+// 커스텀 화면의 경우 선택지가 많아 아래로 스크롤해야 하기 때문에, DOM 버튼 사용하기 위함.
+let customMoodbuttons = []; // 무드 버튼을 담을 것.
+let customColorbuttons = []; // 색상 버튼을 담을 것.
+let customFontbuttons = []; // 폰트 버튼을 담을 것.
+let customColor = ['빨강', '주황', '노랑', '분홍', '회색', '초록' , '파랑', '보라', '검정', '흰색']; //색상 버튼에 들어갈 text
+let customFont = ['노트 세리프 KR', '가비아 흘돋','DOS 고딕', 'HS여름물빛','프리텐다드'] //폰트 버튼에 들어갈 text
 
-let createBTN = null;
-// let inputName;
-let capture;
+// 디버깅용으로 지정해둠. 어차피 INTRO부터 돌면 값이 바뀌기 때문에 의미 없음. 
+let customResponse = {color : ['검정'] , font : ['DOS 고딕'], img : null, mood : ['깔끔한', '몽환적인', '멋있는'] , name : "이름"}; 
+let cameraButton; // 카메라 버튼
+let createBTN = null; // custom 화면에서 선택 완료 버튼
+
+let capture; // 실시간 카메라
 let cameraImg = null; // 사용자가 촬영한 이미지
-let cameraOn = true;
-let howmanyCap = 0;
-let c;
+let cameraOn = true; // 카메라 on,off 제어 용도
+let howmanyCap = 0; // 카메라로 전환했다가 안 찍고 뒤로가기를 누를 때를 제어하기 위함
+
+let c; //캔버스
+
+
 // ==========================================
 function setup() {
   calculateScale(); // 화면 비율 계산
-  // const parent = document.getElementById("p5-container");
-  // let w = parent.clientWidth;
-  // let h = parent.clientHeight;
-  // createCanvas(w, h).parent("p5-container");
-  // let c = createCanvas(w,h);
   c = createCanvas(window.innerWidth, window.innerHeight);
   c.parent('p5-container'); // HTML의 main 태그 안에 캔버스 넣기
-  // console.log(windowWidth)
-  // console.log(window.innerHeight)
-  apiKey_num = int(random(5))
+  // apiKey_num = int(random(5)) // API_KEY를 5 넣어두는 경우, 임의로 하나를 선정해서 번갈아 쓰기 위한 초기화
+  
+  while (geminiApiKey == null) {
+    geminiApiKey = prompt("사용할 수 있는 Gemini API key를 입력하세요");
+    if (geminiApiKey === null) {
+      alert("입력하지 않으면 프로그램을 이용할 수 없습니다.");
+    }
+  }
+
   BASE_W = window.innerWidth;
   BASE_H_DEFAULT = window.innerHeight;
-
+  
+  // FIGMA(맥14프로 -> 현재) 화면 스케일 맞춤용
   scaleX = BASE_W / 1512;
   scaleY = BASE_H_DEFAULT / 982;
+
   // 그리기 모드 설정
   imageMode(CENTER);
   rectMode(CENTER);
   textAlign(CENTER, CENTER);
   angleMode(DEGREES); // 회전을 도(Degree) 단위로 사용
-
-  // [5단계 이름 입력창]
-  nameInput = createInput('');
-  nameInput.attribute('placeholder', '이름을 입력하세요');
-  nameInput.size(400, 50);
-  nameInput.style('font-size', '24px');
-  nameInput.style('text-align', 'center');
-  nameInput.style('border', '2px solid #000');
-  nameInput.style('border-radius', '10px');
-  nameInput.hide(); // 초기엔 숨김
-
-  // [2단계 직접 입력창] - UI만 생성하고 현재는 비활성화 상태
+  
+  // [2단계 세부 목표 직접 입력창] - UI만 생성하고 현재는 비활성화 상태
   detailInput = createInput('');
   detailInput.parent('p5-container');
   detailInput.attribute('placeholder', '또는 직접 입력하세요.');
   detailInput.size(1314*scaleX, 79*scaleY); 
   detailInput.style('position', 'absolute');
-  // detailInput.style('z-index', 99);
   detailInput.style('font-size', '30px');
   detailInput.style('font-family', 'Pretendard-Bold, sans-serif'); 
   detailInput.style('color', '#000000'); 
   detailInput.style('padding-left', '10px'); 
   detailInput.style('border', '2px solid #000');
   detailInput.style('border-radius', '20px');
-  // detailInput.style('background', 'transparent');
-  // detailInput.style('outline', 'none');
   detailInput.style('line-height', '79px'); // 텍스트 수직 중앙 정렬
   detailInput.style('box-sizing', 'border-box');
   detailInput.hide();
@@ -356,18 +364,20 @@ function setup() {
   sceneStartFrame = frameCount; // 타이머 시작점 초기화
   lastInteractionFrame = frameCount; // [추가] 초기화
 
-  // [5단계 custom 선택지 단계]
-  // // input name
-  // inputName = createInput();
-  // inputName.position(50, 170);
-  // inputName.size(800,100);
-  // inputName.style('position', 'absolute');
-  // inputName.style('font-size', '24px');
-  // inputName.style('font-weight', 'bold');
-  // inputName.style('border', '3px solid black');
-  // inputName.hide()
-
-  // button _ html
+  // [5단계 custom 선택지 단계] - UI만 생성하고 현재는 비활성화 상태
+  
+  // 이름 입력
+  nameInput = createInput('');
+  nameInput.attribute('placeholder', '이름을 입력하세요');
+  nameInput.size(400, 50);
+  nameInput.style('font-size', '24px');
+  nameInput.style('text-align', 'center');
+  nameInput.style('border', '2px solid #000');
+  nameInput.style('border-radius', '10px');
+  nameInput.hide();
+  
+  // DOM 버튼들; draw()에서 계속 불러오면 문제가 생기므로 setup()에서 한 번만 불러오고 숨겨놨다가 필요할 때 show()해서 씀
+  // 선택 완료 버튼
   createBTN = createButton("선택 완료");
   createBTN.position(width/2 -80, 1650);
   createBTN.size(160, 60);
@@ -376,11 +386,9 @@ function setup() {
   createBTN.style("font-size", "20px");
   createBTN.style("border-radius", "10px");
   createBTN.style("font-family", "HS여름물빛")
-  createBTN.going_next = false;
-  // mouseOvercss(createBTN, width/2 -80, 1550, 160, 60); 
+  createBTN.going_next = false; // true로 바뀌면 다음 단계로
 
-
-  //custom_element button _ mood
+  // 무드 선택 버튼 : customMoodbuttons에 담아둠
   let totalW = width - 50
   for (let i = 0; i < customMood.length; i++) {
     let moodBTN = createButton(customMood[i]);
@@ -397,11 +405,10 @@ function setup() {
     mouseOvercss(moodBTN, x, y, totalW/5 - 15, 55)
     mouseClickedcss(moodBTN, x, y,totalW/5 - 15, 55)
     moodBTN.hide()
-    customMoodbuttons.push(moodBTN); // 배열에 저장
+    customMoodbuttons.push(moodBTN);
   }
  
-  // custom elemetn button _ color
-  
+  // 색상 선택 버튼 : customColorbuttons에 담아둠
   for (let i = 0; i < customColor.length; i++) {
     let colorBTN = createButton(customColor[i]);
     colorBTN._value = customColor[i];
@@ -417,10 +424,10 @@ function setup() {
     mouseOvercss(colorBTN, x,y,totalW/5 - 15, 55)
     mouseClickedcss(colorBTN, x,y,totalW/5 - 15, 55)
     colorBTN.hide()
-    customColorbuttons.push(colorBTN); // 배열에 저장
+    customColorbuttons.push(colorBTN);
   }
 
-  // custom elemetn button _ font
+  // 폰트 선택 버튼 : customFontbuttons에 담아둠
   for (let i = 0; i < customFont.length; i++) {
     let fontBTN = createButton(customFont[i]);
     fontBTN._value = customFont[i]
@@ -437,9 +444,10 @@ function setup() {
     mouseOvercss(fontBTN, x,y,totalW/5 - 15, 55)
     mouseClickedcss(fontBTN, x,y,totalW/5 - 15, 55)
     fontBTN.hide()
-    customFontbuttons.push(fontBTN); // 배열에 저장
+    customFontbuttons.push(fontBTN);
   }
 
+  // 카메라 버튼
   cameraButton = createButton(`📷 눌러서 사진 촬영`)
   cameraButton.position(width/2 - 320, 1100);
   cameraButton.size(640, 480);
@@ -472,26 +480,24 @@ function calculateScale() {
 
 // ==========================================
 // 6. Main Draw Loop (메인 루프)
-// - 매 프레임(초당 60회) 실행되며 화면을 그립니다.
+// - 매 프레임(초당 60회) 실행
 // ==========================================
 function draw() {
+  // API KEY 먼저 받기
+
   cursor(ARROW); // 매 프레임 커서 초기화
   drawBackground(); // 배경 그리기
 
-  // 현재 씬에 따라 캔버스 기준 높이 설정
-  // let currentBaseH = (currentState === SCENE.DECO) ? BASE_H_TALL : BASE_H_DEFAULT;
-  currentBaseH = BASE_H_DEFAULT;
+  currentBaseH = BASE_H_DEFAULT; // 원래 긴 창을 그릴 생각이었으나 하나만 쓰기로 결정
+
   // 중앙 정렬을 위한 시작점(좌상단) 계산
   startX = (width - BASE_W * S) / 2;
   startY = (height - currentBaseH * S) / 2;
-  
-  // 꾸미기 화면은 스크롤을 위해 위쪽에 붙임
-  // if (currentState === SCENE.DECO) startY = 50;
 
   // ----------------------------------------------------
-  // ★ 좌표계 변환 (Matrix Transformation)
+  // 좌표계 변환 (Matrix Transformation)
   // 이 구간 안에서는 Figma의 1512px 좌표를 그대로 사용 가능
-  // ----------------------------------------------------
+
   push();
   translate(startX, startY);
   scale(S);
@@ -523,24 +529,25 @@ function draw() {
     case SCENE.RESULT:       drawResult(); break;
   }
   
-  // [디버그용 테두리] - 작업 영역 확인용 빨간 테두리 (!!!!! 배포 시 삭제/주석)
+  // [디버그용 테두리] - 작업 영역 확인용 빨간 테두리 (배포 시 주석 처리  - 완료)
   // noFill(); stroke(255, 0, 0, 100); strokeWeight(2);
   // rectMode(CORNER);
   // // rect(0, 0, BASE_W, (currentState === SCENE.DECO) ? BASE_H_TALL : BASE_H_DEFAULT);
   // rect(0, 0, BASE_W, BASE_H_DEFAULT);
 
   pop();
-  // ----------------------------------------------------
-  // ★ 좌표계 변환 끝
+
+  // 좌표계 변환 끝
   // ----------------------------------------------------
 
-  // drawSceneNumber(startX, startY); // 페이지 번호 표시
+  // drawSceneNumber(startX, startY); // 페이지 번호 표시 (배포 시 주석 처리  - 완료)
 
+  // 일부 화면에서만 뒤로 가기, 처음으로 버튼 보여주기
   if ([1,2,4,5,100,7].includes(currentState)) {
     drawNavButtons();
   }
 
-  // [추가] 사용자 비활동 체크
+  // 사용자 비활동 체크
   if (currentState !== SCENE.INTRO) {
     checkInactivity();
   }
@@ -562,7 +569,7 @@ function drawBackground() {
   setGradient(0, 0, width, height, color(gColors[0]), color(gColors[1]), 1); 
 }
 
-// 페이지 번호 표시
+// 페이지 번호 표시 - 배포시 주석처리되어 활용되지 않음
 function drawSceneNumber(startX, startY) {
   let showMarker = (currentState >= SCENE.INTRO_MSG_1 && currentState <= SCENE.INTRO_MSG_3) || 
                    currentState === SCENE.GOAL || 
@@ -609,7 +616,7 @@ function drawIntro() {
   if(assets.ui.balloonRed) image(assets.ui.balloonRed, 0, 0, 65.26*scaleX, 142.77*scaleY); pop();
   if(assets.ui.balloonGreen) image(assets.ui.balloonGreen, 1334*scaleX, 704.39*scaleY + floatY * 0.7, 103.99*scaleX, 206.24*scaleY);
   
-  // 시작하기 버튼
+  // 시작하기 버튼 : intro 화면에서는 줄글로 구현했으나 이후 이를 바탕으로 function 제작 후 활용;
   let btnX = 1108*scaleX; let btnY = 809*scaleY; let btnW = 226*scaleX; let btnH = 68;
   let startX = (width - BASE_W * S) / 2; let startY = (height - BASE_H_DEFAULT * S) / 2;
   let localMX = (mouseX - startX) / S; let localMY = (mouseY - startY) / S;
@@ -655,7 +662,8 @@ function drawReflection() {
     let kw = KEYWORDS_2025[i];
     let isSelected = userData.keywords2025.includes(kw);
     let bgCol = KEYWORD_COLORS[i];
-    // 자글자글 원 그리기 호출
+
+    // 자글자글 원 그리기 호출 : 선택된 요소는 userData.keywords2025에 저장하여 다음 화면에서 다시 활용
     drawRoughEllipse(x, y, 152*scaleX, 132*scaleY, bgCol, isSelected, kw, () => {
       if (isSelected) userData.keywords2025 = userData.keywords2025.filter(k => k !== kw);
       else if (userData.keywords2025.length < 3) userData.keywords2025.push(kw);
@@ -672,7 +680,7 @@ function drawIntroMsg2() {
   textSize(65); fill(0); textAlign(CENTER, TOP);
   text("2025년을 보내셨군요,", BASE_W/2, 491); 
   
-  // 선택한 키워드 보여주기
+  // 앞서 [0-2]에서 선택한 키워드 보여주기
   let count = userData.keywords2025.length;
   let y = 222; let floatY = sin(frameCount * 4) * 5; 
   let positions = [];
@@ -695,7 +703,7 @@ function drawIntroMsg3() {
   autoTransition(SCENE.GOAL, 3);
 }
 
-// [1] 목표 선택
+// [1] 목표 선택(category)
 function drawGoalSelect() {
   if(assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(65); fill(0); textAlign(LEFT, TOP);
@@ -716,10 +724,13 @@ function drawGoalSelect() {
   drawGoalEllipse(centerX + gapX/2, row2Y + f2, w, h, "관계", "함께의 미학에\n대하여", THEME_GRADIENTS.green[0], 'green', 'relation');
 }
 
-// [2] 세부 목표 선택 (가장 복잡한 화면)
+// [2] 세부 목표 선택
 function drawDetailSelect() {
-  detail_input_show +=1 // 버튼이 갑자기 튀어나와서 조금 지연시키고자 함.
-  // 0. 선택 안내 문구 그리기 - Y좌표가 다 다름!
+  // 캔버스가 약간 지연되며 아래로 내려오게 설정되어 있는데 (draw 앞부분 참고) 
+  // 때문에 직접 입력 버튼(DOM)이 먼저 갑자기 튀어나와서 조금 지연시키고자 함
+  detail_input_show +=1 
+
+  // 0. 선택 안내 문구 그리기 - Y좌표가 다 다름
   const guideYPositions = {
     'career': 161,
     'love': 150,
@@ -739,7 +750,7 @@ function drawDetailSelect() {
   let slogan = userData.goalSlogan.replace(/\n/g, " ");
   text(`${userData.goalLabel}: ${slogan}`, 91*scaleX, guideY*scaleY + 5);
 
-  // 1. 스티커 배치 (Back)
+  // 1. 스티커 배치 (Back) : 임의 지정 -> inflow에서 불러옴
   switch(userData.goalCategory) {
     case 'career': 
       drawStickerWithShadow(assets.stickers.inflow['buttons_4'], 126*scaleX, 790*scaleY, 108*scaleX, 107*scaleY);
@@ -784,17 +795,11 @@ function drawDetailSelect() {
   let directBtnY = isThree ? 679*scaleY : 722*scaleY; // 3개면 679, 4개면 722
   detailInput.position(startX + 91*scaleX, startY + directBtnY);
   if (detail_input_show >= 50){
-  detailInput.show();
-}
+  detailInput.show();}
   if (detailInput.value() != '') {
-    userData.goalDetail = detailInput.value();
-  }
-//   drawDirectInputBtn(91*scaleX, directBtnY, 1314*scaleX, 79*scaleY, userData.isDirectInput, () => {
-//     userData.isDirectInput = true; userData.goalDetail = "";
-//   }
-// );
+    userData.goalDetail = detailInput.value();}
 
-  // 4. 스티커 배치 (Front)
+  // 4. 스티커 배치 (Front) : 임의 지정 -> inflow에서 불러옴
   switch(userData.goalCategory) {
     case 'career': 
       drawStickerWithShadow(assets.stickers.inflow['butterfly_default_4'], 998*scaleX, 56*scaleY, 385*scaleX, 385*scaleY, 0);
@@ -816,20 +821,19 @@ function drawDetailSelect() {
 
   // 5. 완료 버튼
   let btnColor = FINISH_BTN_COLORS[userData.goalCategory] || '#FFFFFF';
-  let isValid = (userData.goalDetail !== "" ); // 직접입력 아닐때만 활성
-  // && !userData.isDirectInput
+  let isValid = (userData.goalDetail !== "" ); // 입력값이 들어가면 완료 버튼 활성화(선택, 직접 입력 상관 x)
   
   if (isValid) {
     let finishBtnY = directBtnY + 120*scaleY; // 입력창 아래에 배치
     drawFinishBtn(633*scaleX, finishBtnY, 246*scaleX, 82, "선택 완료", color(btnColor), () => {
       // LLM 호출
       generateContent(userData)
+      
+      // DOM 버튼 숨기기
       detailInput.hide();
       detailInput.value("");
-      // if (typeof fetchSentencesFromLLM === 'function') {
-      //   fetchSentencesFromLLM(userData.goalCategory, userData.goalDetail).then(data => { userData.llmResult = data; });
-      // }
-      // floatingSticker_list 다음 화면에서 화면에 띄울 스티커 다섯개 뽑기
+      
+      // 다음 화면에서 띄울 스티커 테마 다르게 다섯개 뽑기
       let already_theme = [];
       let ypos = [120, 270, 400, 350, 450];
       let xpos = [130, BASE_W/2 + 400, BASE_W/2 - 100, 200, BASE_W - 250];
@@ -850,7 +854,7 @@ function drawDetailSelect() {
 
 // [3] LLM 로딩
 function drawLLMLoading() {
-  // 스티커 둥둥 수정 중
+  // 스티커 둥둥
   for (let i=0; i< floatingSticker_list.length;i++) {
     let infos = floatingSticker_list[i];
     let floatY = sin(frameCount * 3 * (i+1)) * 10; 
@@ -865,7 +869,7 @@ function drawLLMLoading() {
 
   }
 
-
+  // 문구
   textAlign(CENTER, TOP); fill(0);
   if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(60);
@@ -898,57 +902,54 @@ function drawLLMLoading() {
   }
   pop();
 
-
+  // LLM에서 결과를 잘 받아온다면
   if (outLoop && !modelingLLM && modelMessage != null) {
     recommendedSentences = parsing(modelMessage);
     outLoop = false;
     isDataLoaded = true;
     userData.llmResult = recommendedSentences
-    // if (recommendedSentences == null) {
-    //   recommendedSentences = [
-    //   {"content": "흔들리지 않고 피는 꽃이 어디 있으랴", "book": "흔들리며 피는 꽃", "author": "도종환"},
-    //   {"content": "내년에는 더 멋진 일들이 당신을 기다려요", "book": "2026 희망", "author": "AI"},
-    //   {"content": "잠시 쉬어가도 괜찮아", "book": "위로의 말", "author": "관리자"}]
-    // }
   }
+  // 오류가 나는 경우 -> api 다른 걸로 바꿔서 한 번 더 실행
   if (api_error) {
     outLoop = true;
     modelingLLM = false;
-    generateContent(userData);
+    gemini_again = true;
     api_error = false;
+    console.log('api error');
+    geminiApiKey = prompt("사용할 수 있는 Gemini API key를 입력하세요")
+    if (geminiApiKey == null) {
+      alert("입력하지 않으면 프로그램을 이용할 수 없습니다.");
+      noLoop();
+    }
+    generateContent(userData);
   }
+
   // 백엔드에서 데이터가 로드되면(isDataLoaded === true) 다음 단계로 이동
-
-
-
-  if (isDataLoaded) { // 최소 1초 대기(UX)
-    
+  if (isDataLoaded) { 
      changeScene(SCENE.SENTENCE);
   }
-
-
-  // if (userData.llmResult) changeScene(SCENE.SENTENCE);
-
-
 
 }
 
 // [4] 문장 선택
 function drawSentenceSelect() {
+  // 지시 문구
   push();textSize(60); textAlign(CENTER, BOTTOM); fill(0); textFont(assets.fonts.hsyeolummulbit); text("당신을 위한 새해의 문장", BASE_W/2, 150*scaleY);
   textSize(25); textAlign(CENTER, TOP); fill(0); textFont(assets.fonts.pretendard_light); text("이 중 하나의 문장을 선택해주세요.", BASE_W/2, 150*scaleY + 50);pop();
-  // 더미 데이터 예외처리
-  // list_ = userData.llmResult || [{"content": "흔들리지 않고 피는 꽃이 어디 있으랴", "book": "흔들리며 피는 꽃", "author": "도종환"},
-  //     {"content": "내년에는 더 멋진 일들이 당신을 기다려요", "book": "2026 희망", "author": "AI"},
-  //     {"content": "잠시 쉬어가도 괜찮아", "book": "위로의 말", "author": "관리자"}];
+  
+  // 버튼 안에 문장이 잘 담기게 하기 위한 slicing을 한 번만 진행하기 위하여 boolean 변수 활용
   if (slicingFor) {
+  // list_ 는 선택지 화면에 띄우기 위한 용도로 '.','.' 글자수 18자 내외로 제한하여 줄바꿈한다.
   list_ =  userData.llmResult ? structuredClone(userData.llmResult) : [{"content": "흔들리지 않고 피는 꽃이 어디 있으랴", "book": "흔들리며 피는 꽃", "author": "도종환"},
       {"content": "새는 알에서 나오려고 투쟁한다. 태어나려는 자는 하나의 세계를 깨뜨려야 한다.", "book": "데미안", "author": "헤르만 헤세"},
       {"content": "잠시 쉬어가도 괜찮아", "book": "위로의 말", "author": "관리자"}];
+
+  // list_result는 마지막 결과물을 만들 때 담기 위한 줄바꿈으로, '.'','로만 줄바꿈한다.
   list_result = userData.llmResult ? structuredClone(userData.llmResult) :  [{"content": "흔들리지 않고 피는 꽃이 어디 있으랴", "book": "흔들리며 피는 꽃", "author": "도종환"},
       {"content": "새는 알에서 나오려고 투쟁한다. 태어나려는 자는 하나의 세계를 깨뜨려야 한다.", "book": "데미안", "author": "헤르만 헤세"},
       {"content": "잠시 쉬어가도 괜찮아", "book": "위로의 말", "author": "관리자"}];
   
+  // 줄바꿈 로직
   for (let i=0; i<3;i++) {
     let origin_sentence = list_[i]["content"]; let oldt = 0; let newt = 0
     let orgin_ = [];
@@ -990,29 +991,6 @@ function drawSentenceSelect() {
       new_list.push(orgin_[elements].substring(ot, lookup.length));
       }
     
-    // let enter_ = int(orgin_.length / 18);
-    // let new_ver = '';
-    // if (enter_ >= 1)
-    //   {let oldt = 0;
-    //     let newt = 18;
-    //     while(newt<=orgin_.length) {
-    //       if ([',', '.'].includes(orgin_[newt])) {
-    //         new_ver += orgin_.substring(oldt, newt+1) + '\n';
-    //         oldt = newt+1;
-    //         newt = newt + 18;
-    //       } 
-    //       else if ([' ','\n'].includes(orgin_[newt])) {
-    //         new_ver += orgin_.substring(oldt, newt) + '\n';
-    //         oldt = newt+1;
-    //         newt = newt + 18;
-    //       }
-    //       else {
-    //         newt -= 1
-    //       }
-    //   }
-    // new_ver += orgin_.substring(oldt, orgin_.length);
-    // list_[i]["content"] = new_ver
-    // }
     let new_ver ='';
 
     for (idx=0;idx<new_list.length;idx++) {
@@ -1022,27 +1000,24 @@ function drawSentenceSelect() {
     }
 
     list_[i]["content"] = new_ver }
-    slicingFor = !slicingFor
-    // console.log(list_result)
-    // console.log(list_)
+    slicingFor = !slicingFor // 한 번 줄바꾸면 slicingFor을 false로 바꿔, 매 화면 계속 줄바꿈 내용이 바뀌지 않도록 함
 
 }
-  
+  // 선택지 버튼
   drawCardBtn(350*scaleX, 550*scaleY, 400*scaleX, 300*scaleY, list_[0], () => selectSentence(list_result[0]));
   drawCardBtn(BASE_W/2, 550*scaleY, 400*scaleX, 300*scaleY, list_[1], () => selectSentence(list_result[1]));
   drawCardBtn(1162*scaleX, 550*scaleY, 400*scaleX, 300*scaleY, list_[2], () => selectSentence(list_result[2]));
 }
 
-// [5] 커스텀
-// function drawCustomSetup() {
-//   textAlign(LEFT); textSize(30); fill(0);
-//   text("1. 이름 입력", 150, 200);
-//   // 이름 입력은 DOM 처리됨
-//   drawBtn(BASE_W/2, 1100, 300, 80, "선택 완료", () => changeScene(SCENE.LOAD_STICKER));
-// }
+// [5] 커스텀 화면
+// userDeco.js 에서 drawCustomSetup() 를 정의함
+
 
 // [6] 스티커 생성 로딩
 function drawStickerLoading() {
+  // 실제로 뭔가 이루어지지는 않음. 다음 단계로 넘어가기 위한 대기 화면 용도
+  // 스티커 강조를 위한;
+
   // 로딩 애니메이션
   let centerX = 652 * scaleX + (104 * scaleX); // 652 + 208/2
   let centerY = 317 * scaleY + (104 * scaleY); // 317 + 208/2
@@ -1073,9 +1048,9 @@ function drawStickerLoading() {
 }
 
 // [7] 꾸미기 화면
-// 일단은 확정하시겠습니까 팝업 띄우는거 추가할 겸 만져봤어요. 문제 생기면 저 깨워주세요..!
 function drawDecoration() {
-  // 1. 배경 및 기본 프레임
+
+  //배경 및 기본 프레임
   textSize(60); fill(0); textAlign(CENTER, CENTER); 
   if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
   textSize(55);
@@ -1088,19 +1063,19 @@ function drawDecoration() {
   }
   drawImage4x(assets.ui.bgdots, BASE_W/2-100, frameY-scaleY*50);
 
-  // 2. 타이틀 및 텍스트 정보
+  // 타이틀, 텍스트 정보
   textSize(17); 
   if(assets.fonts.pretendard_bold) textFont(assets.fonts.pretendard_bold);
   textAlign(CENTER, CENTER);
   if(customResponse.name) text(`${customResponse.name}님을 위한 2026년 시즌그리팅`, BASE_W/2, frameY - scaleY*assets.bg[customResponse.color].height/4);
 
+  // 사용자 선택지에 맞게 배경색, 폰트 꺼내오기, 타이틀 꺼내오기
   if (pick_title_mood) {
     let moods = customResponse.mood;
     if(moods.length == 1) { title_mood = moods[0]; } 
     else { let random_title = int(random(0,moods.length)); title_mood = moods[random_title]; }
     pick_title_mood = !pick_title_mood;
   }
-  
   let title_stk_load = customMoodinEng[title_mood];
   if(assets.titles[title_stk_load]) {
       push(); imageMode(CORNER);
@@ -1119,14 +1094,15 @@ function drawDecoration() {
       pop();
   }
 
-  // 3. 스티커 후보군 로직 (기존 유지)
+  // 화면에 보여줄 20개 스티커를 뽑는 로직
+  // 한 번만 뽑고, 계속 똑같은 스티커 사용
   if (pick_stk_candidates) {
      let moods = customResponse.mood;
      let group_count = moods.length;
      let a = int(20/group_count);
      let now = 0;
      for (let i =0; i<group_count-1;i++) {
-       let cuts = [];
+       let cuts = []; // 중복없이 나오도록 지정
        let mood_name = customMoodinEng[moods[i]];
        for (let t=0; t<a;t++) {
          let num = int(random(0, customStickers[mood_name]));
@@ -1134,10 +1110,10 @@ function drawDecoration() {
          cuts.push(num);
          let find_stk = assets.stickers[mood_name][num];
          let obj;
-         if (now < 5) {obj = {x: 60, y: scaleY*(200 + now*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} } 
-         else if (now <10) {obj = {x: 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0}}
-         else if (now < 15) { obj = {x: BASE_W - 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} }
-         else if (now < 20) { obj = {x: BASE_W - 60, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} }
+         if (now < 5) {obj = {x: 60, y: scaleY*(200 + now*130), width: 80, height: scaleY*80, angle : 0} } 
+         else if (now <10) {obj = {x: 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0}}
+         else if (now < 15) { obj = {x: BASE_W - 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0} }
+         else if (now < 20) { obj = {x: BASE_W - 60, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0} }
          let new_cand = {sticker_img : find_stk, info : obj};
          candidates.push(new_cand);
          now += 1;
@@ -1152,10 +1128,10 @@ function drawDecoration() {
        cuts.push(num);
        let find_stk = assets.stickers[mood_name][num];
        let obj;
-       if (now < 5) {obj = {x: 60, y: scaleY*(200 + now*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} } 
-       else if (now <10) {obj = {x: 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0}}
-       else if (now < 15) { obj = {x: BASE_W - 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} }
-       else if (now < 20) { obj = {x: BASE_W - 60, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0, dragging : false, baseAngle : 0, prevMouseAngle : 0, accumulatedDelta : 0} }
+       if (now < 5) {obj = {x: 60, y: scaleY*(200 + now*130), width: 80, height: scaleY*80, angle : 0} } 
+       else if (now <10) {obj = {x: 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0}}
+       else if (now < 15) { obj = {x: BASE_W - 180, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0} }
+       else if (now < 20) { obj = {x: BASE_W - 60, y: scaleY*(200 + (now%5)*130), width: 80, height: scaleY*80, angle : 0} }
        let new_cand = {sticker_img : find_stk, info : obj};
        candidates.push(new_cand);
        now += 1;
@@ -1163,13 +1139,15 @@ function drawDecoration() {
      pick_stk_candidates = !pick_stk_candidates;
   }
 
+
+  // 사용자가 사진을 찍은 경우에만 프레임과 함께 불러옴
   if (customResponse.img != null) {
     imageMode(CENTER);
     image(customResponse.img, BASE_W/2 + assets.ui.macFrame.width/4 - 148, frameY-100, 248.15, 182.1);
     image(assets.ui.photoFrame, BASE_W/2 + assets.ui.macFrame.width/4 - 150, frameY-100, 279.39, 222.27);
   }
 
-  // 4. 스티커 그리기
+  // 스티커 그리기
   for (let i=0;i<20;i++) {
     if(candidates[i]) {
         push();
@@ -1178,74 +1156,38 @@ function drawDecoration() {
         rotate(sticker_draw.info.angle);
         image(sticker_draw.sticker_img, 0,0, sticker_draw.info.width, sticker_draw.info.height) 
         pop();
-        
-  //       let dx_out = mouseX - candidates[i].info.x;
-  //       let dy_out = mouseY - candidates[i].info.y;
-
-  //         // 기준 좌표계는 고정
-  //         let refAngle = candidates[i].info.dragging ? candidates[i].info.baseAngle : candidates[i].info.angle;
-  //         // let refAngle = stk.info.angle;
-  //         let localX = cos(-refAngle) * dx_out - sin(-refAngle) * dy_out;
-  //         let localY = sin(-refAngle) * dx_out + cos(-refAngle) * dy_out;
-  //         let mouseAngle = Math.atan2(localY, localX);
-          
-  //         // start drag 일단 선택하기
-  //         if (!candidates[i].info.dragging && mouseIsPressed) {
-  //           let hx = -candidates[i].info.width/2 - 10;
-  //           let hy =  candidates[i].info.height/2 + 10;
-
-  //         if ((localX - hx)**2 + (localY - hy)**2 < 400) {
-  //             candidates[i].info.dragging = true;
-  //             candidates[i].info.baseAngle = candidates[i].info.angle;
-  //             candidates[i].info.prevMouseAngle = mouseAngle;
-  //             candidates[i].info.accumulatedDelta = 0;
-  //   }
-  // }
-  //         // dragging + 회전
-  //         if (candidates[i].info.dragging && mouseIsPressed) {
-        
-  //         let delta = mouseAngle - candidates[i].info.prevMouseAngle;
-  //         if (delta >  Math.PI) {delta -= 2*Math.PI};
-  //         if (delta < -Math.PI) {delta += 2*Math.PI};
-
-  //         candidates[i].info.accumulatedDelta += delta;
-  //         candidates[i].info.prevMouseAngle = mouseAngle;
-  //         candidates[i].info.angle = candidates[i].info.baseAngle + candidates[i].info.accumulatedDelta;
-  //         // stk.info.angle = stk.info.baseAngle + delta;
-  //       }
-  //         // 마우스 뗴면 바로 false로 바꾸기
-  //         if (!mouseIsPressed) {candidates[i].info.dragging = false}
     }
   }
 
-
-  // 5. 스티커 조작 UI (팝업 없을 때만 표시)
+  // 스티커 조작 (팝업 없을 때만 표시)
   if (!showConfirmPopup && choose_now != -1 && candidates[choose_now]) {
       let stk = candidates[choose_now];
-      // 캔버스 밖으로 나가거나 팔레트 영역에 있으면 조작 UI 안 띄우는 조건 등은 유지
+      // 캔버스 밖으로 나가거나 팔레트 영역에 있으면 조작 UI(box) 안 띄우는 조건 유지
       if (stk.info.x != 180 && stk.info.x != 60 && stk.info.x != BASE_W - 180 && stk.info.x != BASE_W - 60) {
           push();
+          
+          //box
           translate(stk.info.x, stk.info.y);
           rotate(stk.info.angle);
           noFill(); stroke(220); strokeWeight(2); rectMode(CENTER);
           rect(0,0, stk.info.width + 10, stk.info.height + 10);
           
+          // 삭제 버튼
           fill(255, 0, 0); noStroke();
           let bx = 0 + stk.info.width / 2; let by = 0 - stk.info.height / 2;
           circle(bx + 10, by - 10, 20); fill(255); textSize(10); text('X', bx + 10, by - 10);
           
-          // fill(0, 0, 255);
-          // let rx = 0 - stk.info.width / 2; let ry = 0 + stk.info.height / 2;
-          // circle(rx - 10, ry + 10, 20); fill(255); textSize(10); text('↺', rx - 10, ry + 10);
-          
+          // 크기 조정 버튼
           fill(0, 255, 0);
           let sx = 0 + stk.info.width / 2; let sy = 0 + stk.info.height / 2;
-          circle(sx + 10, sy + 10, 20); fill("#"); textSize(10); text('↔', sx + 10, sy + 10);
+          circle(sx + 10, sy + 10, 20); fill(255); textSize(10); text('↔', sx + 10, sy + 10);
 
+          // 본래 rotate 기능을 의도하고 작성했던 코드이기에 roate가 없는 지금 단순화해도 되나 잘 동작하므로 그대로 사용
           let dx = mouseX - stk.info.x; let dy = mouseY -stk.info.y;
           let rotatedX = cos(-stk.info.angle)*dx - sin(-stk.info.angle)*dy;
           let rotatedY = sin(-stk.info.angle)*dx + cos(-stk.info.angle)*dy;
           
+          // x 버튼이 눌리면
           let d_x = dist(rotatedX, rotatedY, bx + 10, by - 10);
           if (mouseIsPressed && d_x <= 20) {
              candidates[choose_now].info.angle = 0;
@@ -1258,16 +1200,8 @@ function drawDecoration() {
              else if (choose_now < 20) {candidates[choose_now].info.x = BASE_W - 60; candidates[choose_now].info.y = scaleY*(200 + (choose_now%5)*130)}
              choose_now = -1;
           }
-          // let d_r = dist(rotatedX, rotatedY, rx-10, ry+10);
-          // if (mouseIsPressed && d_r <=20 ) { 
-            
-          // let lastx = - stk.info.width/2;
-          // let lasty = stk.info.height/2;
-          // let nowx = mouseX - stk.info.x
-          // let nowy = mouseY - stk.info.y
-          // // stk.info.angle = Math.atan2(lastx*nowy - lasty*nowx, lastx*nowx + lasty*nowy)
 
-          // }
+          // resize 버튼이 눌리면 -> 세밀한 동작은 mousePressed, mouseDragged, mouseReleased에 구현
           let d_s = dist(rotatedX, rotatedY, sx + 10, sy + 10);
           if (mouseIsPressed && d_s <=20) { resize_index = choose_now;}
           pop();
@@ -1276,7 +1210,7 @@ function drawDecoration() {
   }
   }
 
-  // 6. 결과 저장 및 이동
+  // 결과 저장 및 이동
   if (last_step) {
       result = get(BASE_W/2-scaleX*assets.ui.macFrame.width/4, 
                    frameY - scaleY*assets.ui.macFrame.height/4 - scaleY*assets.bg[customResponse.color].height/4, 
@@ -1285,16 +1219,12 @@ function drawDecoration() {
       changeScene(SCENE.RESULT);
   }
 
-  // 7. [수정] 제작 완료 버튼 -> 팝업 트리거
+  // 제작 완료 버튼 -> 팝업 트리거, box가 보이고 있다면 제거
   let btnColor = FINISH_BTN_COLORS[userData.goalCategory] || '#FFFFFF';
   drawFinishBtn(BASE_W/2 - 150*scaleX, 880*scaleY - 40, 300*scaleX, 80, "제작 완료", color(btnColor), () => {choose_now = -1;
     showConfirmPopup = true;})
-  // drawSolidBtn(BASE_W/2 - 150*scaleX, 880*scaleY - 40, 300*scaleX, 80,"제작 완료", () => {
-  //   choose_now = -1;
-  //   showConfirmPopup = true; 
-  // }, 20);
 
-  // 8. [NEW] 확정 팝업
+  // 확정 팝업
   if (showConfirmPopup) {
     let cx = BASE_W / 2;
     let cy = 500 * scaleY;
@@ -1349,295 +1279,35 @@ function drawDecoration() {
 
 // [8] 결과 화면
 function drawResult() {
+  // 문구
   textSize(50); fill(0); textFont(assets.fonts.hsyeolummulbit); text("당신을 위한 시즌그리팅이 완성되었습니다!", BASE_W/2, 100*scaleY);
   image(result, BASE_W/2, 500*scaleY);
-  // drawFinishBtn(x, y, w, h, label, bgCol, onClick) 
+  
+  // 버튼
   drawFinishBtn(BASE_W/2 - 300, 850*scaleY, 250, 70, "처음으로", "#A6E5A6", () => {
-    resetService();
-    userData.keywords2025 = [];
-    changeScene(SCENE.INTRO);
+  resetService();
+  userData.keywords2025 = [];
+  changeScene(SCENE.INTRO);
   });
   drawFinishBtn(BASE_W/2 + 50, 850*scaleY, 250, 70, "QR 다운", "#95DEF2", () => {
+    // QR
     saveAndGenerateQR(result);
   });
 }
 
-
-// ==========================================================================================
-// 8. 헬퍼 및 UI 함수들 (Helpers & UI)
-// ==========================================================================================
-
-// 2배율 이미지 그리기
-function drawImage2x(img, x, y) { if (img) image(img, x, y, scaleX*img.width/2, scaleY*img.height/2); }
-function drawImage2x_bg(img, x, y) { if (img) image(img, x, y, scaleX*img.width/2 - scaleX*8, scaleY*img.height/2); }
-function drawImage4x(img, x, y) { if (img) image(img, x, y, scaleX*img.width/4, scaleY*img.height/4); }
-
-// 장면 변경
-function changeScene(next) {
-  currentState = next;
-  sceneStartFrame = frameCount;
-  window.scrollTo(0, 0);
-  if (currentState !== SCENE.CUSTOM && nameInput) nameInput.hide();
-  if (currentState !== SCENE.DETAIL && detailInput) detailInput.hide();
-}
-
-// 3초 자동 넘김
-function autoTransition(nextScene, seconds) {
-  if ((frameCount - sceneStartFrame) / 60 > seconds) changeScene(nextScene);
-}
-
-// 그라데이션
-function setGradient(x, y, w, h, c1, c2, axis) {
-  noFill();
-  if (axis === 1) { 
-    for (let i = y; i <= y + h; i++) {
-      let inter = map(i, y, y + h, 0, 1);
-      let c = lerpColor(c1, c2, inter);
-      stroke(c);
-      line(x, i, x + w, i);
-    }
-  }
-}
-
-// 목표 선택 핸들러
-function setGoal(cat, theme, label, slogan) {
-  userData.goalCategory = cat;
-  userData.appTheme = theme;
-  userData.goalLabel = label;
-  userData.goalSlogan = slogan;
-  userData.isDirectInput = false;
-  changeScene(SCENE.DETAIL);
-}
-
-function selectSentence(txt) { userData.selectedSentence = txt; changeScene(SCENE.CUSTOM);}
-
-// [UI] 그림자 효과 스티커
-function drawStickerWithShadow(img, x, y, w, h, angle=0) {
-  if (!img || img.width <= 1) return;
-  push();
-  drawingContext.shadowOffsetX = 8;
-  drawingContext.shadowOffsetY = 8;
-  drawingContext.shadowBlur = 4;
-  drawingContext.shadowColor = 'rgba(0, 0, 0, 0.5)';
-  translate(x, y); rotate(angle); imageMode(CENTER); image(img, 0, 0, w, h);
-  pop();
-}
-
-// [UI] 자글자글한 원 그리기 (Noise)
-function drawRoughEllipse(x, y, w, h, bgCol, isSelected, label, onClick) {
-  let mx = (mouseX - (width - BASE_W * S) / 2) / S;
-  let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
-  if (onClick && dist(mx, my, x, y) < w/2) {
-    cursor(HAND);
-    if (mouseIsPressed && !window.isClicking) {
-      window.isClicking = true; onClick(); setTimeout(() => window.isClicking = false, 300);
-    }
-  }
-  push(); translate(x, y); stroke(0); strokeWeight(isSelected ? 4 : 2); 
-  
-  // 수정: 선택되면 배경 검은색, 아니면 원래 색
-  fill(isSelected ? 0: bgCol);
-
-  beginShape();
-  for (let a = 0; a < 360; a += 5) { 
-    let angle = a; let offset = map(noise(a * 0.1, frameCount * 0.01), 0, 1, -2, 2); 
-    let rX = (w / 2) + offset + (isSelected ? 5 : 0); let rY = (h / 2) + offset + (isSelected ? 5 : 0);
-    vertex(rX * cos(angle), rY * sin(angle));
-  }
-  endShape(CLOSE);
-  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
-  textAlign(CENTER, CENTER); textSize(35); 
-  // 수정: 선택되면 글씨 흰색, 아니면 검은색
-  fill(isSelected ? 255: 0); 
-  noStroke(); text(label, 0, 0); pop();
-}
-
-// [UI] 타원 버튼 (1단계)
-function drawGoalEllipse(x, y, w, h, label, subLabel, bgCol, themeKey, goalKey) {
-  let mx = (mouseX - (width - BASE_W * S) / 2) / S;
-  let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
-  let isHover = dist(mx, my, x, y) < w/2;
-  let borderCol = 0; let borderW = 2;
-  if (isHover) {
-    cursor(HAND); borderW = 5; 
-    if (mouseIsPressed && !window.isClicking) {
-      window.isClicking = true;
-      setGoal(goalKey, themeKey, label, subLabel); 
-      setTimeout(() => window.isClicking = false, 300);
-    }
-  }
-  push(); translate(x, y); stroke(borderCol); strokeWeight(borderW); 
-  
-  // 수정: 호버 시 배경 검은색, 아니면 원래 테마색
-  fill(isHover ? 0 : bgCol);
-
-  beginShape();
-  for (let a = 0; a < 360; a += 5) {
-    let offset = map(noise(a * 0.1 + 100), 0, 1, -3, 3);
-    let rX = (w / 2) + offset; let rY = (h / 2) + offset;
-    vertex(rX * cos(a), rY * sin(a));
-  }
-  endShape(CLOSE);
-
-  // 수정: 호버 시 글씨 흰색, 아니면 검은색
-  fill(isHover ? 255 : 0); 
-  noStroke(); textAlign(CENTER, CENTER);
-  if(assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
-  textSize(35); text(`[${label}]`, 0, -30); 
-  if(assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light);
-  textSize(25); textLeading(30); text(subLabel, 0, 30); 
-  pop();
-}
-
-// [UI] 옵션 버튼 (둥근 사각형)
-function drawOptionBtn(x, y, w, h, label, isSelected, onClick) {
-  let mx = (mouseX - (width - BASE_W * S) / 2) / S;
-  let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
-  let isHover = (mx > x && mx < x+w && my > y && my < y+h);
-  if (isHover || isSelected) {
-    cursor(HAND);
-    if (isHover && mouseIsPressed && !window.isClicking) {
-      window.isClicking = true; onClick(); setTimeout(() => window.isClicking = false, 300);
-    }
-  }
-  push(); stroke(0); strokeWeight(isSelected ? 3 : 1); fill(isSelected ? 240 : 255); 
-  rectMode(CORNER); rect(x, y, w, h, 20); 
-  fill(0); noStroke(); textAlign(LEFT, CENTER); textSize(30); 
-  let parts = label.split(":");
-  let leftText = parts[0] + (parts.length > 1 ? ":" : "");
-  let rightText = parts.length > 1 ? parts.slice(1).join(":") : "";
-  if(assets.fonts.pretendard_bold) textFont(assets.fonts.pretendard_bold);
-  text(leftText, x + 30, y + h/2); 
-  if (rightText) {
-    let leftWidth = textWidth(leftText);
-    if(assets.fonts.pretendard_light) textFont(assets.fonts.pretendard_light);
-    text(rightText, x + 30 + leftWidth + 10, y + h/2); 
-  }
-  pop();
-}
-
-// [UI] 직접 입력 버튼 (텍스트만 표시)
-function drawDirectInputBtn(x, y, w, h, isEditing, onClick) {
-  let mx = (mouseX - (width - BASE_W * S) / 2) / S;
-  let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
-  if (mx > x && mx < x+w && my > y && my < y+h) {
-    // 커서는 보여주지만 클릭은 무시
-    cursor(HAND);
-  }
-  push(); stroke(0); strokeWeight(1); fill(255);
-  rectMode(CORNER); rect(x, y, w, h, 20);
-  fill(0); noStroke(); textAlign(LEFT, CENTER);
-  if(assets.fonts.pretendard_bold) textFont(assets.fonts.pretendard_bold);
-  textSize(30); text("직접 입력하기", x + 30, y + h/2);
-  pop();
-}
-
-// [UI] 완료 버튼
-function drawFinishBtn(x, y, w, h, label, bgCol, onClick) {
-  let mx = (mouseX - (width - BASE_W * S) / 2) / S;
-  let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
-  let isHover = (mx > x && mx < x+w && my > y && my < y+h);
-  push();
-  if (isHover) {
-    cursor(HAND);
-    translate(x + w / 2, y + h / 2);
-    scale(1.05);
-    translate(-(x + w / 2), -(y + h / 2));
-    stroke(0);
-    strokeWeight(3);
-    fill(lerpColor(bgCol, color(0), 0.15));
-    if (mouseIsPressed && !window.isClicking) {
-      window.isClicking = true; onClick(); setTimeout(() => window.isClicking = false, 300);
-    }
-  }   else {stroke(0); strokeWeight(2); fill(bgCol)};
-  rectMode(CORNER); stroke(0); strokeWeight(2);
-  rect(x, y, w, h, 20); 
-  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
-  textSize(35); fill(0); noStroke(); textAlign(CENTER, CENTER);
-  text(label, x + w/2, y + h/2); pop();
-}
+// ==========================================
+// 8. 마우스 이벤트 제어
+// ==========================================
 
 
-
-function drawSolidBtn(x, y, w, h, label, onClick, radius=0) {
-  let mx = (mouseX - (width - BASE_W * S) / 2) / S;
-  let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
-  push();
-  if (mx > x && mx < x+w && my > y && my < y+h) {
-    cursor(HAND);
-    translate(x + w / 2, y + h / 2);
-    scale(1.05);
-    translate(-(x + w / 2), -(y + h / 2));
-    stroke(0);
-    strokeWeight(3);
-    fill('#33C565');
-    if (mouseIsPressed && !window.isClicking) {
-      window.isClicking = true; onClick(); setTimeout(() => window.isClicking = false, 300);
-    }
-  }
-  else {stroke(0); strokeWeight(2); fill("#43E67C")};
-  rectMode(CORNER);
-  rect(x, y, w, h, radius); 
-  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
-  textSize(35); fill(0); noStroke(); textAlign(CENTER, CENTER); text(label, x + w/2, y + h/2); pop();
-}
-
-function drawLongBtn(x, y, w, h, label, onClick) {
-  let mx = (mouseX - (width - BASE_W * S) / 2) / S;
-  let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
-  fill(255); stroke(0); strokeWeight(1);
-  if (mx > x-w/2 && mx < x+w/2 && my > y-h/2 && my < y+h/2) {
-    cursor(HAND); fill(240);
-    if (mouseIsPressed && !window.isClicking) {
-      window.isClicking = true; onClick(); setTimeout(()=>window.isClicking=false, 300);
-    }
-  }
-  rect(x, y, w, h, 20); fill(0); noStroke(); textSize(22); text(label, x, y);
-}
-
-function drawCardBtn(x, y, w, h, data, onClick) {
-  if(data.author.length + data.book.length > 18) {
-  drawLongBtn(x, y, w, h, data.content + `\n- ${data.author}, \n <${data.book}>`, onClick);
-  }
-  else {drawLongBtn(x, y, w, h, data.content + `\n- ${data.author}, <${data.book}>`, onClick);}
-}
-
-function drawBtn(x, y, w, h, label, onClick) {
-  drawLongBtn(x, y, w, h, label, onClick);
-}
-
-// [추가] 확정 팝업 전용 버튼 그리기 함수
-function drawPopupBtn(x, y, w, h, label, onClick) {
-  let mx = (mouseX - (width - BASE_W * S) / 2) / S;
-  let my = (mouseY - (height - BASE_H_DEFAULT * S) / 2) / S;
-  let isHover = (mx > x - w/2 && mx < x + w/2 && my > y - h/2 && my < y + h/2);
-  
-  fill('#FFF8F6'); 
-  stroke(0); strokeWeight(1);
-  
-  // 호버 시 커서 변경 및 클릭 처리
-  if (isHover) {
-    cursor(HAND);
-    if (mouseIsPressed && !window.isClicking) {
-      window.isClicking = true; 
-      onClick(); 
-      setTimeout(() => window.isClicking = false, 300);
-    }
-  }
-  rect(x, y, w, h, 6); 
-  
-  fill(0); noStroke(); textAlign(CENTER, CENTER);
-  if (assets.fonts.hsyeolummulbit) textFont(assets.fonts.hsyeolummulbit);
-  textSize(24);
-  text(label, x, y);
-}
-
+// 마우스 누를 때
 function mousePressed() {
 
-  lastInteractionFrame = frameCount; // [추가]
+  lastInteractionFrame = frameCount; // 움직임이 없을 때 경고창을 띄우기 위한 카운트 다운 리셋
 
   if (currentState == SCENE.DECO) {
-    if (showConfirmPopup) return; // [추가]
+    if (showConfirmPopup) return; // 팝업
+    // 각 스티커를 for문으로 돌면서 마우스가 스티커를 클릭했는지의 여부를 확인
     for (let idx = 0; idx<20;idx++) { 
       let checking_stk = candidates[idx];
       let x = checking_stk.info.x;
@@ -1649,7 +1319,6 @@ function mousePressed() {
       let dy = mouseY - y;
       let rotatedX = cos(-angle) * dx - sin(-angle) * dy;
       let rotatedY = sin(-angle) * dx + cos(-angle) * dy;
-
       if (rotatedX >= -w/2 && rotatedX <= w/2 && rotatedY >= -h/2 && rotatedY <= h/2) {
         drag_now = idx;
         choose_now = idx;
@@ -1658,18 +1327,22 @@ function mousePressed() {
     }
   }
 
+  // 뒤로가기, 처음으로 버튼을 눌렀을 때 동작
   if ([1,2,4,5,100,7].includes(currentState)) {
     if (isMouseOverButton(80*scaleX, 50*scaleY, 100*scaleX, 40)) { goBack(); return; }
     if (isMouseOverButton(BASE_W - 80*scaleX, 50*scaleY, 100*scaleX, 40)) { resetService(); changeScene(SCENE.INTRO); return; }
   }
 }
 
+
+// 마우스를 끌 때
 function mouseDragged() {
+  // (화면 7) 스티커 이동 수행
   if (currentState == SCENE.DECO && drag_now != -1) {
     candidates[drag_now].info.x = mouseX;
     candidates[drag_now].info.y = mouseY;
   }
-  // resize 방법
+  // (화면 7) 스티커 resize 수행
   if (currentState == SCENE.DECO && resize_index != -1) {
     drag_now = -1;
     let stk = candidates[resize_index];
@@ -1689,15 +1362,12 @@ function mouseDragged() {
 
     stk.info.width = max(1, new_rad);
     stk.info.height = max(1, new_rad);
-
   }
-
-  
-  
-
 }
 
+// 마우스 뗄 때
 function mouseReleased() {
+  // (화면 8) 무언가 선택되어 있었다면 해제하기
   if (currentState == SCENE.DECO && (drag_now + resize_index > -2)) {
     let stk_num;
     if (drag_now != -1) {
@@ -1707,14 +1377,10 @@ function mouseReleased() {
       stk_num = resize_index;
     }
 
+    // 스티커 위치가 올바른 곳에 있지 않으면 원래 위치로 초기화
     let stk = candidates[stk_num];
-    if(mouseX + stk.info.width/2 <= ( BASE_W/2 + scaleX*assets.bg[customResponse.color].width/4) && mouseX -stk.info.width/2 >= ( BASE_W/2 - scaleX * assets.bg[customResponse.color].width/4) && mouseY + stk.info.height/2 <= ( 500*scaleY + scaleY * assets.bg[customResponse.color].height/4)&& mouseY - stk.info.height/2 >= ( scaleY*500 - scaleY * assets.bg[customResponse.color].height/4)) {
-    // candidates[dragfunc].info.x = mouseX;
-    // candidates[dragfunc].info.y = mouseY - 50;
-    // candidates[drag_now].info.width = 100;
-    // candidates[drag_now].info.height = 100;
-  } else {
-    stk.info.width = 80;
+    if(mouseX + stk.info.width/2 <= ( BASE_W/2 + scaleX*assets.bg[customResponse.color].width/4) && mouseX -stk.info.width/2 >= ( BASE_W/2 - scaleX * assets.bg[customResponse.color].width/4) && mouseY + stk.info.height/2 <= ( 500*scaleY + scaleY * assets.bg[customResponse.color].height/4)&& mouseY - stk.info.height/2 >= ( scaleY*500 - scaleY * assets.bg[customResponse.color].height/4)) {} 
+    else { stk.info.width = 80;
     stk.info.height = scaleY*80;
     stk.info.angle = 0;
     if ( choose_now <5 ) {candidates[choose_now].info.x = 60; candidates[choose_now].info.y = scaleY*(200 + choose_now*130) }
@@ -1723,6 +1389,7 @@ function mouseReleased() {
     else if (choose_now < 20) {candidates[choose_now].info.x = BASE_W - 60; candidates[choose_now].info.y = scaleY*(200 + (choose_now%5)*130)}
   }
 }
+  // 스티커 선택 해제
   drag_now = -1;
   resize_index = -1;
   choose_now = -1;
@@ -1730,7 +1397,7 @@ function mouseReleased() {
   
 }
 
-
+// 스티커 선택(눌렀다가 떼는 경우 따로 추가 -> 자연스러움 용도)
 function mouseClicked() {
   if (currentState == SCENE.DECO) {
     for (let idx = 0; idx<20;idx++) { 
@@ -1739,186 +1406,10 @@ function mouseClicked() {
       let y = checking_stk.info.y;
       let w = checking_stk.info.width;
       let h = checking_stk.info.height;
-
       if (mouseX >= x - w/2 && mouseX <= x + w/2 && mouseY >= y - h/2 && mouseY <= y + h/2) {
         choose_now = idx;
         break;
       }
     }
   }
-
-
-  }
-
-// [추가] 마우스 움직일 때도 타이머 리셋
-function mouseMoved() {
-  lastInteractionFrame = frameCount;
-}
-  
-function resetService() {
-  // 1. 질문 영역(DOM) 초기화
-  const questionArea = select('#questionArea');
-  if (questionArea) {            
-    questionArea.html("");
-    questionArea.style('display', 'none');
-    document.body.style.overflowY = "hidden";
-  }
-
-  // [추가] QR 팝업창 자동 닫기 및 내용 비우기
-  const qrContainer = document.getElementById("qrcode");
-  if (qrContainer) {
-    qrContainer.style.display = 'none';
-    qrContainer.innerHTML = ""; 
-  }
-
-  // 2. 사용자 데이터 초기화 < 혹시 문제 생기면 고쳐야 함!
-  userData = {
-    keywords2025: [],     
-    appTheme: "green",    
-    goalCategory: "",     
-    goalLabel: "",        
-    goalSlogan: "",       
-    goalDetail: "",       
-    isDirectInput: false, 
-    selectedSentence: {"content" : "백사헌은 개쓰레기 같은 \n 하루를 보낸 참이었다.", "author" : "백덕수", "book" : "괴담에 떨어져도 출근을 해야 하는구나"}, 
-    cardBgColor: "#FFFFFF", 
-  };
-  detail_input_show = 0;
-  result = null; 
-  resetCustomInputs(); // custom.js의 입력창 초기화 호출
-
-  // 3. 카메라 및 기타 상태 초기화
-  cameraOn = true;
-  cameraImg = null;
-  howmanyCap = 0;
-  
-  if (cameraButton) {
-    cameraButton.html(`📷 눌러서 사진 촬영`);
-    cameraButton.style("background-image", "none");
-    cameraButton.style("background-color", "#ffffff");
-    cameraButton.style("font-size", "22px");
-  }
-
-  modelMessage = null;
-  outLoop = true;
-  isDataLoaded = false;
-
-  pick_title_mood = true;
-  title_mood = null;
-  pick_stk_candidates = true;
-  candidates = [];
-
-  slicingFor = true;
-  last_step = false;
-
-  // [추가] 확정 팝업 상태 초기화
-  showConfirmPopup = false;
-}
-
-
-function goBack() {
-  if (currentState ==  1) {changeScene(SCENE.REFLECTION)};
-  if (currentState == 2) {changeScene(SCENE.GOAL);
-    userData.goalDetail = '';
-    detail_input_show = 0;
-  };
-  if (currentState ==  4) {changeScene(SCENE.DETAIL);
-    modelMessage = null;
-    outLoop = true;
-    isDataLoaded = false;
-    floatingSticker_list = [];
-    detail_input_show = 0;
-  };
-  if (currentState ==  5) {
-    resetCustomInputs();
-    cameraImg = null;
-    howmanyCap = 0;
-    cameraOn = false;
-    const questionArea = select('#questionArea');
-    if (questionArea) {questionArea.html("");
-      questionArea.style('display', 'none');
-      document.body.style.overflowY = "hidden";};
-    changeScene(SCENE.SENTENCE);
-  };
-  if (currentState ==  100) {
-    if (howmanyCap == 0) {
-      cameraImg = null;
-      cameraOn = true;}
-    changeScene(SCENE.CUSTOM)
-  };
-  if (currentState ==  7) {
-    candidates = [];
-    pick_stk_candidates = true;
-    pick_title_mood = true;
-    last_step = false;
-    changeScene(SCENE.CUSTOM);
-  };
-}
-
-// [추가][수정] 타임아웃 체크 및 경고창 표시
-function checkInactivity() {
-  let elapsed = frameCount - lastInteractionFrame;
-
-  // 1. 40초 초과 시 -> 리셋
-  if (elapsed > RESET_FRAMES) {
-    resetService();
-    changeScene(SCENE.INTRO);
-    lastInteractionFrame = frameCount; // 타이머 재설정
-
-    // 팝업 숨기기
-    if (timeoutPopupDiv) timeoutPopupDiv.style('display', 'none');
-    return;
-  }
-
-  // 2. 30초(1800프레임) 초과 시 -> 경고창 표시
-  if (elapsed > TIMEOUT_FRAMES) {
-    let remainingSeconds = Math.ceil((RESET_FRAMES - elapsed) / 60);
-    drawTimeoutPopup(remainingSeconds);
-  } else {
-    // 경고 시간이 아니면 팝업 숨김
-    if (timeoutPopupDiv) timeoutPopupDiv.style('display', 'none');
-  }
-}
-
-// [함수 교체] drawTimeoutPopup (HTML DOM 버전) < HTML이지만 그냥 편한거 쓰기로 할까요...?
-function drawTimeoutPopup(sec) {
-  // DOM 요소가 없으면 생성 (최초 1회)
-  if (!timeoutPopupDiv) {
-    timeoutPopupDiv = createDiv('');
-    timeoutPopupDiv.id('timeout-popup');
-    
-    // 스타일 설정 (QR 팝업(9999)보다 높은 10000 설정)
-    timeoutPopupDiv.style('position', 'fixed');
-    timeoutPopupDiv.style('top', '0');
-    timeoutPopupDiv.style('left', '0');
-    timeoutPopupDiv.style('width', '100vw');
-    timeoutPopupDiv.style('height', '100vh');
-    timeoutPopupDiv.style('background-color', 'rgba(0, 0, 0, 0.6)'); // 배경 딤 처리
-    timeoutPopupDiv.style('z-index', '10000'); // 최상위 레벨
-    timeoutPopupDiv.style('display', 'flex');
-    timeoutPopupDiv.style('justify-content', 'center');
-    timeoutPopupDiv.style('align-items', 'center');
-    timeoutPopupDiv.style('flex-direction', 'column');
-  }
-
-  // 내용 업데이트
-  // 스타일은 인라인이나 클래스로 더 예쁘게 꾸밀 수 있습니다.
-  timeoutPopupDiv.html(`
-    <div style="
-      background: white; 
-      padding: 40px; 
-      border-radius: 20px; 
-      text-align: center; 
-      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-      border: 2px solid black;
-      min-width: 400px;
-    ">
-      <h2 style="margin: 0 0 10px 0; font-size: 30px; font-family: 'HS여름물빛', sans-serif;">아직 꾸미고 계신가요?</h2>
-      <p style="margin: 0 0 20px 0; font-size: 18px; color: #666; font-family: 'Pretendard', sans-serif;">마우스를 움직이면 계속할 수 있어요.</p>
-      <div style="font-size: 60px; font-weight: bold; color: #FF5252; font-family: 'Pretendard', sans-serif;">${sec}</div>
-    </div>
-  `);
-  
-  // 화면에 표시
-  timeoutPopupDiv.style('display', 'flex');
 }
